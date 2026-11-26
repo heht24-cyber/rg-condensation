@@ -1,0 +1,367 @@
+\begin{abstract}
+Modern neural architectures are caught between two structural failure modes when extrapolating across scale, resolution, or sequence length. Flat pairwise Self-Attention incurs $O(N^2)$ memory and compute while suffering out-of-distribution positional drift and $1/N$ softmax dilution; conversely, fixed-stride geometric pooling (e.g., U-Nets and CNNs) blurs thin topological barriers and fails under continuum refinement ($\Delta x \to 0$). Drawing on Wilson--Kadanoff Renormalization Group (RG) flows and the Principle of Least Action, we introduce \textbf{RG-Condense}, a physics-first architectural paradigm that dynamically condenses microscopic degrees of freedom along emergent phase-coherent couplings while eliminating irrelevant filler modes. We instantiate this principle across three regimes and establish eight formal propositions verified end-to-end on a single consumer 8\,GB RTX~4060 GPU:
+(1) \textbf{2D/3D Continuous-Field PDEs \& Implicit-Adjoint Sparse Multigrid} (\texttt{RG-AMG} and 2nd-order L-stable \texttt{Strang-SDIRK2 IMEX-RG-AMG}, verified via \texttt{float64} \texttt{gradcheck}): with zero hardcoded PDE equations, our 1{,}252-parameter operator achieves \textbf{0.00294} mean nRMSE ($R^2 = 99.970\%$) on the hardest official NeurIPS~2022 PDEBench 2D Darcy Flow split ($\beta = 100.0$, 1{,}000 test samples, \textbf{37.4$\times$} better than published 9{,}000-sample FNO using 36$\times$ less data); our 4{,}948-parameter \texttt{IMEX-RG-AMG} reaches \textbf{0.0593} mean nRMSE over 91 autoregressive steps on official PDEBench 2D Diffusion--Reaction (\textbf{2.02$\times$} better than published 900-trajectory FNO, and \textbf{0.1482} zero-shot from $32^2 \to 128^2$ across a $16\times$ stiffer CFL cliff where an identical-parameter explicit ablation explodes to $10{,}689$); and our 4{,}009-parameter 3D solver extrapolates zero-shot from $16^3$ to $64^3$ (262{,}144 voxels) at \textbf{99.57\%} $R^2$ (\textbf{211$\times$} lower MSE than 1.39M FNO3D), while sparse 2D engines scale in strict $O(N)$ to $512^2$ (\textbf{462$\times$--606$\times$} faster than FlashAttention).
+(2) \textbf{1D Symbolic Algebra \& Unsupervised Syntax Trees}: surjective $\exp(\mathfrak{so}(5))$ least-action RG extrapolates non-solvable $S_5$ (120 classes) from $L=32$ to $L=1{,}024$ ($32\times$), and Helmholtz free-energy Kadanoff block-spin closure solves depth-7 non-associative syntax trees at \textbf{100.0\%} (1{,}520/1{,}520 zero errors) from depth 1--3 root-only supervision.
+(3) \textbf{Open-Vocabulary Causal Language Modeling} (\texttt{RG-LM~v3}): on 2024--2025 \textit{FineWeb-Edu} and Python~3.12 raw bytes ($L_{\text{train}}=256 \to L_{\text{eval}}=8{,}192 = 32\times$), replacing mean-pooled block summaries (as in 2025 MoBA/NSA) with our zero-dilution Top-$K$ sparse non-negative \texttt{AMAX} envelope on an identical 2.75M-parameter backbone increases RULER MK-NIAH recall by \textbf{3.00$\times$} at 4K ($62.5\%$ vs.\ $20.8\%$) and \textbf{2.75$\times$} at 8K ($55.0\%$ vs.\ $20.0\%$), ranking \#1 at $16\times$--$32\times$ among six modern baselines (including Gated DeltaNet, YaRN-RoPE, and ALiBi) with zero BPB drift ($2.041 \to 2.035$).
+To avoid overclaiming, we explicitly document three empirical failure boundaries uncovered under ruthless testing: slow-manifold identifiability drift on native $128^2$ \textit{The Well} (NeurIPS~2024/2025) Gray--Scott mazes ($\Delta t = 10\,\text{s}$), moderate-length ($2\times$--$8\times$) and Python BPB gaps relative to dense 4-layer ALiBi/YaRN, and pure-Python \texttt{topk} overhead at 32K pending a fused Triton kernel.
+\ifpreprint
+Code, reproduction scripts, and full logs are publicly available at \url{https://github.com/heht24-cyber/rg-condensation}.
+\else
+All code and reproduction scripts are included in the supplementary material and will be released publicly upon acceptance.
+\fi
+\end{abstract}
+
+% =========================================================================
+\section{Introduction}
+\label{sec:intro}
+% =========================================================================
+
+A central scientific question in post-Transformer architecture design is how a finite-parameter neural network can learn local microscopic interaction laws from small inputs and extrapolate \emph{zero-shot} across orders of magnitude in spatial resolution ($\Delta x \to 0$), volumetric size ($16^3 \to 64^3$), temporal stiffness ($\nu = D\Delta t/\Delta x^2 \gg 1$), compositional tree depth, or sequence length ($L_{\text{train}} \to 32 L_{\text{train}}$).
+
+Existing dominant paradigms fail on opposite sides of this scale-extrapolation barrier:
+\begin{itemize}
+    \item \textbf{Flat Pairwise Self-Attention} \citep{vaswani2017attention,dao2024flashattention2} treats every microscopic token or grid cell as directly interacting with every other token in $O(N^2)$ operations. Beyond prohibitive memory on large 2D/3D grids ($>275\,\text{GiB}$ per head at $64^3$), flat attention exhibits three structural pathologies under length or scale extrapolation: (i) out-of-distribution rotary phase angles \citep{su2024roformer}, (ii) exponential distance suppression in linear-bias schemes such as ALiBi \citep{press2022train}, and (iii) $1/N$ softmax dilution—and even modern 2025 block-sparse variants such as MoBA \citep{lu2025moba} and DeepSeek NSA \citep{yuan2025native} suffer $1/M$ signal dilution when compressing large blocks via mean pooling.
+    \item \textbf{Fixed-Stride Geometric Pooling and Local Convolutions} \citep{ronneberger2015unet} achieve $O(N)$ complexity by coarse-graining along fixed spatial grids, inevitably averaging across thin 1-pixel insulating barriers or phase boundaries and violating discretization invariance as $\Delta x \to 0$. Spectral operators such as FNO \citep{li2021fourier} preserve resolution invariance on smooth periodic domains but exhibit Gibbs ringing across sharp heterogeneous phase jumps and lack unconditional implicit stability across stiff refinement cliffs.
+    \item \textbf{Fixed-Size Recurrent State Models} \citep{gu2024mamba,yang2025gated} achieve strict $O(L)$ inference and strong smooth perplexity, but face fundamental $\Omega(D)$ stack-depth lower bounds on nested context-free structures and finite-capacity associative interference on high-entropy multi-key retrieval.
+\end{itemize}
+
+In theoretical physics, multiscale coupling without geometric blur is governed by the \textbf{Wilson--Kadanoff Renormalization Group (RG)} \citep{kadanoff1966scaling,wilson1971renormalization}: microscopic degrees of freedom are grouped strictly according to their \emph{emergent interaction strength} rather than fixed Euclidean coordinates, irrelevant high-frequency fluctuations are systematically pruned via the \textbf{Principle of Least Action}, and effective macroscopic Hamiltonians are computed recursively across $O(\log N)$ scales.
+
+In this paper, we formulate \textbf{RG-Condense}, a unified family of scale-invariant neural operators that brings this renormalization principle into end-to-end differentiable deep learning across continuous physics, discrete symbolic reasoning, and open-vocabulary causal language modeling. Rather than hiding limitations behind synthetic toys, we test every claim against strong modern third-party benchmarks—including official NeurIPS~2022 \textbf{PDEBench} \citep{takamoto2022pdebench}, NeurIPS~2024/2025 \textbf{The Well} \citep{ohana2024well}, 2024--2025 \textbf{FineWeb-Edu} \citep{penedo2024fineweb}, and NVIDIA \textbf{RULER} \citep{hsieh2024ruler}—against fully converged modern baselines (\texttt{FNO2D/3D}, \texttt{U-Net}, ICML~2024 \texttt{Transolver}, ICLR~2025 \texttt{Gated DeltaNet}, 2025 \texttt{MoBA/NSA}, ICLR~2024 \texttt{YaRN-RoPE}, and ICLR~2022 \texttt{ALiBi}), and report both decisive breakthroughs and diagnosed failure boundaries transparently.
+
+\paragraph{Summary of Contributions.}
+\begin{enumerate}
+    \item \textbf{Eight Formal Propositions (Section~\ref{sec:theory})}: We derive and empirically validate eight structural laws governing multiscale neural extrapolation: surjective $\exp(\mathfrak{so}(r))$ non-solvable group closure (Prop.~\ref{prop:lie}), Kadanoff free-energy syntax-tree closure (Prop.~\ref{prop:kadanoff}), quartic percolation RG annihilation of extensive perimeter leakage (Prop.~\ref{prop:quartic}), Euler-planar $O(N)$ sparsity conservation with exact Schur wall elimination and dimensionless Ruge--St\"uben scaling (Prop.~\ref{prop:planar}), Helmholtz screening length and Gershgorin monotonic SPD energy descent (Prop.~\ref{prop:helmholtz}), dimension-agnostic $O(N)$ implicit-adjoint sparse AMG differentiation and the 3D Galerkin fill-in law (Prop.~\ref{prop:adjoint}), unconditional A-/L-stable \texttt{Strang-SDIRK2} semi-implicit nonlinear PDE stepping (Prop.~\ref{prop:imex}), and the zero-dilution Top-$K$ sparse non-negative \texttt{AMAX} routing upper bound vs.\ mean-pooled sparse attention (Prop.~\ref{prop:amax}).
+    \item \textbf{Breakthroughs in 2D/3D Continuous \& Nonlinear PDEs (Section~\ref{sec:physics})}: On official PDEBench 2D Darcy ($\beta=100.0$), our 1{,}252-parameter \texttt{RG-AMG-2D} achieves \textbf{0.00294} nRMSE (\textbf{37.4$\times$} better than published 9{,}000-sample FNO using 250 samples) while spontaneously discovering all physical constants to $<0.7\%$ error. On official PDEBench 2D nonlinear Diffusion--Reaction (91-step rollout), our 4{,}948-parameter \texttt{IMEX-RG-AMG} reaches \textbf{0.0593} native nRMSE (\textbf{2.02$\times$} better than published 900-trajectory FNO) and \textbf{0.1482} zero-shot from $32^2 \to 128^2$ ($16\times$ stiffer CFL, where explicit finite differences explode to $10{,}689$). In 3D, \texttt{RG-AMG-3D} (4{,}009 params) extrapolates from $16^3$ to $64^3$ (262{,}144 voxels) at \textbf{99.57\%} $R^2$ (\textbf{211$\times$} lower MSE than 1.39M \texttt{FNO3D}).
+    \item \textbf{Symbolic Extrapolation \& Controlled Causal Proof Against 2025 Mean-Pooled Sparse LMs (Section~\ref{sec:discrete_lm})}: We achieve \textbf{100.0\%} (1{,}520/1{,}520) depth-7 unsupervised syntax-tree evaluation from depth 1--3 training, $32\times$ non-solvable $S_5$ extrapolation, and on 2024--2025 \textit{FineWeb-Edu} + Python~3.12 prove causally that swapping \texttt{MeanPool1d} (2025 MoBA/NSA) for Top-$K$ sparse non-negative \texttt{AMAX} on the \emph{exact same} 2.75M-parameter parallel backbone boosts RULER MK-NIAH retrieval by \textbf{3.00$\times$} at 4K and \textbf{2.75$\times$} at 8K while preserving zero-drift perplexity.
+    \item \textbf{Honest Boundary Analysis (Section~\ref{sec:limitations})}: We diagnose exactly where our current instantiations struggle—notably slow-manifold $(D \to 0, R \to 0)$ non-identifiability on large-$\Delta t$ quasi-stationary Turing mazes in \textit{The Well} (NeurIPS~2024/2025), moderate-length ($2\times$--$8\times$) dense-attention gaps in \texttt{RG-LM~v3}, and pure-Python \texttt{topk} overhead at 32K—establishing concrete directions for next-generation implicit reaction operators and Triton-fused RG routing.
+\end{enumerate}
+
+% =========================================================================
+\section{Mathematical Foundations and Architecture}
+\label{sec:theory}
+% =========================================================================
+
+All three incarnations of \textbf{RG-Condense} share a single design law: (i) local features are encoded \emph{pointwise} (or via strictly local translation-invariant UV filters) with zero cross-boundary blur and zero global position indices; (ii) macro-scale interactions are constructed recursively via \emph{physics-consistent renormalization} ($O(\log N)$ scales); and (iii) irrelevant modes vanish via least-action gating or Schur elimination. Below we state the eight formal propositions that govern each regime.
+
+\subsection{1D Algebraic Group Flows and Unsupervised Kadanoff Syntax Trees}
+
+\begin{proposition}[Surjective $\exp(\mathfrak{so}(r))$ Closure vs.\ Cayley Eigenvalue-$-1$ Singularity]
+\label{prop:lie}
+Let $A = -A^\top \in \mathfrak{so}(r)$ have finite norm $\|A\|_F < \infty$. The single rational Cayley map $Q_{\text{Cayley}}(A) = (I + A)^{-1}(I - A)$ maps $\mathfrak{so}(r)$ onto $\{Q \in SO(r) : \det(I + Q) \neq 0\}$, strictly omitting every orthogonal transformation with eigenvalue $\lambda = -1$ (including all involutions / transpositions in $S_3$ and $S_5$, which lie at $\|A\|_F \to \infty$). Replacing Cayley with the surjective matrix exponential and least-action signed damping
+\begin{equation}
+Q_t = \exp(\gamma_t A_t) \in SO(r), \qquad M_t = \operatorname{diag}\!\Big(1 - \gamma_t\big(1 - \tanh(2.5 g_t)\big)\Big) Q_t \in O(r),
+\label{eq:rg_lie}
+\end{equation}
+places $\lambda = -1$ at finite norm $\|A\|_2 = \pi$, covers both $\det = \pm 1$ components of $O(r)$, embeds the 120-element non-solvable group $S_5$ at $r=5$ (breaking both the $\mathsf{TC}^0$ constant-depth Transformer ceiling \citep{merrill2023parallelism,liu2023transformers} and Klein's $SO(3)$ finite-subgroup ceiling), and ensures an exact vacuum identity fixed point $M_t \to I$ as least-action gate $\gamma_t \to 0$ on irrelevant filler tokens.
+\end{proposition}
+
+\begin{proposition}[Helmholtz Free-Energy Kadanoff Closure for Context-Free Trees]
+\label{prop:kadanoff}
+Evaluating depth-$D$ non-associative quasigroup trees requires $\Omega(D)$ stack memory for any fixed-state left-to-right scan and fails under fixed-depth $L < D$ attention. Let $E_{\text{vals}} \in \mathbb{R}^{|\mathcal{V}_v| \times d}$ be an orthogonal value-prototype manifold ($E_{\text{vals}} E_{\text{vals}}^\top = I$), and let a weight-tied 5-token local constituent operator $\mathcal{R}_\theta$ map window $W_i = [h_{i-2},\dots,h_{i+2}]$ to spin distribution $p_i$, Shannon entropy $H(p_i)$, and self-supervised Helmholtz internal energy $E_{\text{auto}}(W_i) = \|W_i - \mathrm{AE}(W_i)\|_2^2$ trained solely on final length-5 root reductions (zero parse-tree labels). Projecting reduced constituents onto the leaf manifold $h_{\text{new}} = p_i E_{\text{vals}}$ and selecting non-overlapping local maxima of the Free-Energy affinity $e_i = s_i - 4 E_{\text{auto}}(W_i) - 1.5 H(p_i)$ within the energy well $E_{\text{auto}}(W_i) < \tau_{\text{well}}$ places misaligned spans behind a steep energy barrier while contracting all valid innermost redexes \texttt{(a op b)} in parallel. By induction on $D$, any depth-$D$ tree collapses cleanly in exactly $D$ parallel RG scales with zero distribution shift.
+\end{proposition}
+
+\subsection{2D/3D Topological Percolation and $O(N)$ Implicit-Adjoint Sparse Multigrid}
+
+\begin{proposition}[Quartic Percolation RG Annihilation of Extensive Perimeter Leakage]
+\label{prop:quartic}
+Consider two disconnected cavities separated by a 1-pixel wall of perimeter $L_{\text{wall}}$ with residual cross-wall coupling $W^{(0)}_{\text{ow}} = \varepsilon \ll 1$. Under any quadratic Galerkin aggregation $G^{(2)} = P^\top (W^{(0)})^2 P$, macro-coupling scales extensively as $G^{(2)}_{\text{room}_1,\text{room}_2} \sim \varepsilon^2 L_{\text{wall}}$, inevitably short-circuiting rooms once $L_{\text{wall}} > \tau / \varepsilon^2$. Under Primary-Parent condensation $P_{\text{coup}}$ and quartic percolation flow
+\begin{equation}
+W^{(s+1)} = 1 - \exp\!\Big(-\alpha\, P_{\text{coup}}^\top (W^{(s)})^4 P_{\text{coup}}\Big), \qquad \alpha \approx 8,
+\end{equation}
+the map $f(w) = 1 - e^{-\alpha w^4}$ has two super-attracting fixed points separated by $w_c \approx 0.48$: insulating leakage collapses super-exponentially ($1000 \times 0.05^4 = 0.006 \to <10^{-8}$ at scale 2), whereas a single 1-pixel doorway ($w = 0.90$) amplifies to $W^{(1)} = 0.995$ and survives arbitrarily many RG scales.
+\end{proposition}
+
+\begin{proposition}[Euler-Planar $O(N)$ Sparsity, Exact Schur Wall Elimination, and $2^{-s}$ Ohm's-Law Scaling]
+\label{prop:planar}
+On any 2D 4-connected grid graph $\mathcal{G}^{(0)}$, Primary-Parent condensation contracts a forest of disjoint stars into single macro-vertices. Because edge contraction is a graph minor operation and planarity is minor-closed (Wagner's theorem), every coarse graph $\mathcal{G}^{(s)}$ stays strictly planar with $|E^{(s)}| \le 6|V^{(s)}| - 12$ (directed). With Luby MIS contraction factor $c \in (0.4, 0.55)$, total work and memory satisfy $\sum_{s=0}^S (|V^{(s)}| + |E^{(s)}|) \le \frac{7}{1-c} N = O(N)$. Furthermore, for sparse Galerkin PDE hierarchies $A^{(s+1)} = P^\top A^{(s)} P$:
+\begin{enumerate}
+    \item \textbf{Exact $1\times 1$ Schur Elimination}: Every decoupled insulating node ($\sum_{j\neq i}|A_{ij}| = 0$) satisfies $u_i^* = f_i / A_{ii}$ exactly in $O(1)$ and drops out of all coarser grids with zero error.
+    \item \textbf{Dimensionless Ruge--St\"uben Scaling}: Along a 1D conducting corridor, exact Galerkin coarsening halves series conductance per scale ($G^{(s)} \propto 2^{-s}$). Replacing absolute thresholds with the dimensionless criterion \citep{ruge1987algebraic}
+    \begin{equation}
+    W^{(s)}_{ij} > \theta \max_k W^{(s)}_{ik} \quad \wedge \quad W^{(s)}_{ij} > 10^{-4}\sqrt{A^{(s)}_{ii} A^{(s)}_{jj}}
+    \end{equation}
+    preserves exact scale invariance across arbitrary depth $s$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proposition}[Helmholtz Screening Horizon and Monotonic SPD Smoothed-Aggregation Descent]
+\label{prop:helmholtz}
+For a learned quadratic field energy $\mathcal{E}_\theta(u; x) = \frac{1}{2} u^\top A_\theta u - f_\theta^\top u$ with $A_\theta = (D_W - W^{(0)}) + \operatorname{diag}(\kappa + \epsilon)$, spurious interior mass $m^2 = \kappa_{\text{int}} + \epsilon_{\text{int}}$ imposes an exponential Helmholtz screening length $\xi = \sqrt{W_{\text{oo}}/m^2}$; accurate harmonic extrapolation across geodesic distance $L_{\text{geo}}$ requires $\xi \gg L_{\text{geo}}$. For any prolongation hierarchy (including Smoothed Aggregation $P_{\text{smooth}} = (I - \omega_{\text{SA}} D_W^{-1} A_{\text{lap}}) P_{\text{tent}}$ \citep{vanek1996algebraic}), setting the Jacobi smoother weight via Gershgorin's Circle Theorem $\omega_s = 1.33 / \max_i (\sum_j |A^{(s)}_{ij}| / A^{(s)}_{ii})$ guarantees unconditional monotonic energy descent $\mathcal{E}_\theta(u^{(k+1)}) \le \mathcal{E}_\theta(u^{(k)})$ at every V-cycle $k \ge 1$.
+\end{proposition}
+
+\begin{proposition}[Dimension-Agnostic $O(N)$ Implicit-Adjoint Sparse Multigrid and 3D Fill-In Law]
+\label{prop:adjoint}
+Let $A(\theta) = L(w(\theta)) + \operatorname{diag}(d^{\text{extra}}(\theta)) \succ 0$ on any 2D, 3D, or general graph $\mathcal{G}=(V, E)$ define equilibrium $u^*(\theta) = A(\theta)^{-1} f(\theta)$. Differentiating $A u^* = f$ via self-adjoint implicit differentiation \citep{bai2019deep} solves $A(\theta) \lambda^* = \nabla_{u^*}\mathcal{L}$ by \emph{reusing the exact same cached sparse AMG hierarchy} built during the forward pass, yielding exact analytical gradients in $O(|V| + |E|)$ time and $O(1)$ memory in solver iterations:
+\begin{equation}
+\frac{\partial \mathcal{L}}{\partial w_e} = -\big(\lambda^*_{u_e} - \lambda^*_{v_e}\big)\big(u^*_{u_e} - u^*_{v_e}\big), \qquad
+\frac{\partial \mathcal{L}}{\partial d_i^{\text{extra}}} = -\lambda^*_i u^*_i, \qquad
+\frac{\partial \mathcal{L}}{\partial f_i} = \lambda^*_i.
+\label{eq:implicit_grad}
+\end{equation}
+In 3D (degree-6 grids), Smoothed Aggregation $P_{\text{smooth}}$ incurs severe 2-hop Galerkin fill-in ($6^2 \to 27$--$80$ nonzeros/row); pairing unsmoothed Primary-Parent tentative aggregation $P_{\text{tent}}$ ($\omega_{\text{SA}} = 0$) with Krylov AMG-Preconditioned Conjugate Gradient (\texttt{AMG-PCG}) eliminates 3D fill-in blowup (cutting $64^3$ VRAM $16\times$ to 352\,MB and latency $10\times$ to 254\,ms).
+\end{proposition}
+
+\subsection{Nonlinear Time-Dependent PDEs: Strang-SDIRK2 Semi-Implicit \texttt{IMEX-RG-AMG}}
+
+\begin{proposition}[Unconditional A-/L-Stability and Shared-Hierarchy 2-Stage Implicit Adjoint]
+\label{prop:imex}
+Consider a coupled nonlinear reaction--diffusion PDE $\partial_t w = \nabla \cdot (D_\theta \nabla w) + \mathcal{N}_\theta(w)$ with pointwise neural reaction $\mathcal{N}_\theta$ and learned finite-volume Laplacian $L_{\theta,c} \succeq 0$ (Neumann or Periodic BCs). Any explicit stencil faces parabolic CFL instability $\nu_c = D_c \Delta t / \Delta x^2 \le \nu_{\text{crit}}$ ($\nu_{\text{crit}} = 0.25$ in 2D), exploding under $4\times$ zero-shot grid refinement ($16\times$ stiffer $\nu_c$). Splitting each step via 2nd-order Strang splitting \citep{strang1968construction} with half-step pointwise RK2 reaction and Alexander's 2-stage L-stable SDIRK2 \citep{alexander1977diagonally} ($\gamma = 1 - 1/\sqrt{2}$) solves two SPD systems sharing the \emph{exact same matrix} $A_c = I + \gamma \frac{\Delta t}{\Delta x^2} L_{\theta,c} \succeq I$:
+\begin{equation}
+A_c y_1 = w^{(1/2)}, \qquad A_c y_2 = \frac{1-\gamma}{\gamma} y_1 - \frac{1-2\gamma}{\gamma} w^{(1/2)}.
+\label{eq:sdirk2}
+\end{equation}
+Its stability function $R(z) = \frac{1 + (1-2\gamma)z}{(1+\gamma z)^2} = 1 - z + \frac{1}{2}z^2 + O(z^3)$ is simultaneously 2nd-order accurate, unconditionally A-stable ($|R(z)| \le 1$ for all $z \ge 0$), and L-stable ($\lim_{z\to\infty} R(z) = 0$). Backward differentiation through both stages reuses the single cached $O(N)$ AMG hierarchy of $A_c$:
+\begin{align}
+A_c \lambda_2 &= \bar{y}_2, \qquad A_c \lambda_1 = \frac{1-\gamma}{\gamma}\lambda_2, \qquad
+\frac{\partial \mathcal{L}}{\partial w^{(1/2)}} = \lambda_1 - \frac{1-2\gamma}{\gamma}\lambda_2, \\
+\frac{\partial \mathcal{L}}{\partial w_e} &= -\sum_{m=1}^2 (\lambda_{m,u_e}-\lambda_{m,v_e})(y_{m,u_e}-y_{m,v_e}).
+\end{align}
+Both Neumann and Periodic implementations pass exact \texttt{float64} finite-difference \texttt{torch.autograd.gradcheck}.
+\end{proposition}
+
+\subsection{Open-Vocabulary Causal Language Modeling: Zero-Dilution Top-$K$ Sparse \texttt{AMAX} Routing}
+
+\begin{proposition}[Zero-Dilution Sparse Non-Negative \texttt{AMAX} Upper Bound vs.\ Mean-Pooled Routing]
+\label{prop:amax}
+Consider $O(L \log L)$ hierarchical coarse-to-fine causal block routing over blocks $B_m$ of size $M = r^s$ with routing keys $\{k_j\}_{j \in B_m} \subset \mathbb{R}^{d_{\text{rg}}}$.
+\begin{enumerate}
+    \item \textbf{Mean-Pool Dilution Law (2025 MoBA / NSA Failure Mode)}: Under mean-pooled block summaries $K^{(s)}_{\text{mean},m} = \frac{1}{M}\sum_{j \in B_m} k_j$, a single target needle $k_{j^*}$ amidst $M-1$ quasi-isotropic distractors yields signal $\frac{1}{M} q^\top k_{j^*}$ against noise $\Theta(1/\sqrt{M d_{\text{rg}}})$, collapsing routing signal-to-noise as $\mathrm{SNR}_{\text{mean}} = O(\sqrt{d_{\text{rg}}/M}) \to 0$ when $L \gg L_{\text{train}}$.
+    \item \textbf{Zero-Dilution Top-$K$ Sparse Non-Negative \texttt{AMAX} Envelope}: Projecting queries and keys onto the Top-$k_s$ sparse non-negative orthant ($q_t, \hat{k}_j \in \mathbb{R}_{\ge 0}^{d_{\text{rg}}}$, $\|q_t\|_2 = \|\hat{k}_j\|_2 = 1$) with learned token salience $k_j = (0.02 + 0.98\gamma_j)\hat{k}_j$ and defining bottom-up renormalization via elementwise maximum $K^{(s)}_m = \max_{j \in B_m} k_j$ obeys the exact \textbf{Zero-Dilution Upper Bound} at every RG scale $s$:
+    \begin{equation}
+    q_t^\top K^{(s)}_m = \sum_{c=1}^{d_{\text{rg}}} q_{t,c} \max_{j \in B_m} k_{j,c} \;\ge\; \max_{j \in B_m} q_t^\top k_j \qquad \forall\, q_t \in \mathbb{R}_{\ge 0}^{d_{\text{rg}}},
+    \label{eq:amax_bound}
+    \end{equation}
+    independent of block size $M$. Scoring against the L2-normalized envelope $\tilde{K}^{(s)}_m = K^{(s)}_m / \|K^{(s)}_m\|_2$ penalizes noisy saturated blocks ($\|K_m\|_2 \propto \sqrt{\text{active channels}}$) and induces a direct unsupervised gradient driving filler salience $\gamma_j \to 0$ without auxiliary regularization.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Architecture of \texttt{RG-LM~v3}.} To eliminate sequential RNN bottlenecks, \texttt{RG-LM~v3} uses 100\% GPU-parallel UV blocks (\texttt{ParallelUVGatedConv}: strictly causal depthwise dilated convolutions $k=4, d\in\{1,2,4\}$ with SwiGLU gating, $O(1)$ parallel depth, zero position indices) interleaved with macro \texttt{CausalRGZoomAttentionV3} layers combining chunked Tensor-Core local sliding-window attention ($w=32$) and $S = \lceil\log_4 L\rceil$-scale strictly causal top-down beam zoom-in ($K_{\text{beam}}=4$, $r=4$, attending only $32 + 16 = 48$ fine past tokens per query regardless of $L$). Strict causality is verified bit-for-bit ($\max|\Delta y_{<t}| = 0.00\times 10^0$) on odd-length sequences.
+
+% =========================================================================
+\section{Experimental Validation: Continuous Physics and Scientific ML}
+\label{sec:physics}
+% =========================================================================
+
+All experiments were executed from scratch on a single consumer 8\,GB NVIDIA RTX~4060 Laptop GPU. No experiment provides wall labels, boundary masks, or analytical PDE formulas to any model.
+
+\subsection{Official PDEBench 2D Darcy Flow (Steady-State Heterogeneous Elliptic PDE)}
+
+We evaluate on the official MD5-verified DaRUS datasets \citep{takamoto2022pdebench} (\texttt{beta=1.0} and hardest \texttt{beta=100.0}, $128\times 128$), strictly using the official held-out test split \texttt{[9000:10000]} and official $\mathrm{nRMSE} = \|u_{\text{pred}} - u_{\text{true}}\|_2 / \|u_{\text{true}}\|_2$. Our 1{,}252-parameter \texttt{UniversalRGAMGOperator} (\texttt{RG-AMG-2D}) learns only pointwise permeability $c_\theta(a)$, source density $f_\theta(a)$, interface harmonic/arithmetic blending $\alpha$, and scalar boundary stiffness, solving via Proposition~\ref{prop:adjoint}.
+
+\begin{table}[t]
+\centering
+\caption{Official NeurIPS~2022 PDEBench 2D Darcy Flow (\texttt{[9000:10000]} test split, lower nRMSE is better). \texttt{RG-AMG-2D} uses 947$\times$ fewer parameters than FNO2D and 36$\times$ fewer samples than published 9K baselines.}
+\label{tab:pdebench_darcy}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+Model (Training Samples) & Params & $32^2 \!\to\! 128^2$ ZS ($\beta\!=\!1$) & $128^2$ ($\beta\!=\!1$) & \textbf{$128^2$ Hardest ($\beta\!=\!100$, Full 1K)} \\
+\midrule
+Published FNO \citep{takamoto2022pdebench} (9{,}000) & $\sim$1.2M & --- & 0.0120 & 0.1100 \\
+Published U-Net \citep{takamoto2022pdebench} (9{,}000) & $\sim$7.8M & --- & 0.0064 & 0.0730 \\
+Transolver2D \citep{wu2024transolver} (500) & 131K & 0.1225 & 0.1111 & 0.1070 \\
+U-Net (500) & 841K & 0.5559 & 0.1109 & 0.0755 \\
+FNO2D \citep{li2021fourier} (500) & 1.19M & 0.0743 & 0.0668 & 0.0533 \\
+\midrule
+\textbf{\texttt{RG-AMG-2D} (Ours, 250--500)} & \textbf{1{,}252} & \textbf{0.0379} & \textbf{0.00288}$^\dagger$ (med.) & \textbf{0.00294} (med.\ \textbf{0.00152}, $R^2\!=\!99.970\%$) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/fig14_pdebench_darcy.png}
+    \caption{Official PDEBench 2D Darcy Flow ($\beta=1.0$ zero-shot $32\to 128$ and hardest $\beta=100.0$ full 1{,}000-sample test split). \texttt{RG-AMG-2D} (1{,}252 params, 250 train samples) beats published 9{,}000-sample FNO by \textbf{37.4$\times$} and U-Net by \textbf{24.8$\times$}.}
+    \label{fig:pdebench_darcy}
+\end{figure}
+
+As shown in Table~\ref{tab:pdebench_darcy} and Figure~\ref{fig:pdebench_darcy}, \texttt{RG-AMG-2D} outperforms published 9{,}000-sample FNO by \textbf{37.4$\times$} and U-Net by \textbf{24.8$\times$} on $\beta=100.0$, while spontaneously recovering every hidden simulator constant from raw $(a, u)$ pairs alone: permeability ratio $c(1.0)/c(0.1) = 9.933$ (true $10.0$), source ratio $\beta / a_{\text{high}} = 100.24$ (true $100.0$), ghost-cell BC factor $0.994$ (true $1.0$), and arithmetic interface flux ($\alpha_{\text{harm}} = 0.038$). $^\dagger$On $\beta=1.0$, median nRMSE is $0.00288$ while mean is $0.0249$: a direct residual audit reveals that $\sim 10\%$ of official PDEBench $\beta=1.0$ low-permeability ($a=0.1$) samples were terminated before steady state ($-\nabla\cdot(a\nabla u) \approx 1.35 \neq 1.0$, $u_{\max} = 1.15 > 0.737$), whereas $\beta=100.0$ is fully relaxed.
+
+\subsection{Nonlinear Time-Dependent PDEs: Official PDEBench Diff--React and \textit{The Well} (NeurIPS 2024/2025)}
+
+We evaluate our 2nd-order L-stable \texttt{IMEX-RG-AMG} (Proposition~\ref{prop:imex}) on two coupled 2-species nonlinear PDE benchmarks under identical multi-step pushforward rollout training ($k_{\text{roll}} = 1 \to 2 \to 4$), comparing against residual \texttt{FNO2D} (2.67M), \texttt{U-Net} (841K), \texttt{Transolver2D} (ICML~2024, 131K), and an \emph{identical-parameter} explicit finite-difference ablation (\texttt{ExplicitFD}):
+\begin{enumerate}
+    \item \textbf{Official PDEBench 2D Diffusion--Reaction} (FitzHugh--Nagumo, Neumann BCs, 120 train trajs $\to$ all 100 official unseen test trajs \texttt{0900..0999}, 91 autoregressive steps $t=9\to 100$, $\Delta t = 0.05$). At $32^2$, $\nu_v = 0.064$ (explicit-stable); at $128^2$, $\nu_v = 1.024$ (\textbf{4.1$\times$ past the explicit 2D CFL limit $0.25$}).
+    \item \textbf{Polymathic AI \textit{The Well} (NeurIPS~2024/2025) Gray--Scott Turing Mazes} \citep{ohana2024well} (\texttt{maze\_F\_0.029\_k\_0.057}, Periodic torus BCs, official \texttt{valid} $\to$ \texttt{test} shards, 100-step $+1{,}000\,\text{s}$ rollout, $\Delta t = 10.0\,\text{s}$, $\nu_A = 0.81$).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Nonlinear Time-Dependent 2D PDE Rollout on Official PDEBench Diffusion--Reaction (91 steps, nRMSE) and NeurIPS~2024/2025 \textit{The Well} Gray--Scott Turing Mazes (100 steps, official VRMSE). Lower is better.}
+\label{tab:nonlinear_pde}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+& & \multicolumn{2}{c}{\textbf{PDEBench Diff--React (nRMSE)}} & \multicolumn{2}{c}{\textbf{\textit{The Well} Gray--Scott (VRMSE)}} \\
+\cmidrule(lr){3-4} \cmidrule(lr){5-6}
+Model & Params & $128^2$ Native & $32^2 \!\to\! 128^2$ ZS & $128^2$ Native & $32^2 \!\to\! 128^2$ ZS \\
+\midrule
+Published FNO (900 trajs) & $\sim$1.2M & 0.1200 & --- & --- & --- \\
+Published U-Net (900 trajs) & $\sim$7.8M & 0.8400 & --- & --- & --- \\
+\texttt{ExplicitFD} (Same-Param Ablation) & 4.9K / 8.6K & 10{,}536.0 & 10{,}688.9 & 2{,}936.9 & 53.92 \\
+\texttt{Transolver2D} (ICML '24) & 131K & 0.7310 & 0.7557 & 1.237 & \textbf{1.144} \\
+\texttt{FNO2D} (ICLR '21) & 2.67M & 0.3052 & 0.3449 & 1.154 & 1.208 \\
+\texttt{U-Net} (PDEBench Std) & 841K & 0.2358 & 0.8585 & \textbf{0.962} & 2.459 \\
+\midrule
+\textbf{\texttt{IMEX-RG-AMG} (Ours)} & \textbf{4.9K / 8.6K} & \textbf{0.0593} & \textbf{0.1482} & 1.846$^\star$ & \textbf{1.167} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/fig17_pdebench_diff_react_imex.png}
+    \caption{Official PDEBench 2D Diffusion--Reaction (100 unseen test trajectories, 91 autoregressive steps). \texttt{IMEX-RG-AMG} (4.9K params) beats published 900-trajectory FNO by \textbf{2.02$\times$} natively (\textbf{0.0593}) and beats native-128 FNO2D/U-Net even zero-shot from $32^2 \to 128^2$ (\textbf{0.1482}), while \texttt{ExplicitFD} explodes in 6 steps.}
+    \label{fig:pdebench_dr}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/fig18_the_well_gray_scott_imex.png}
+    \caption{Polymathic AI \textit{The Well} (NeurIPS~2024/2025) Gray--Scott Turing Mazes (+1{,}000\,s, 100 steps). \texttt{IMEX-RG-AMG} avoids the CFL explosion of \texttt{ExplicitFD} ($2{,}937$) and beats 2.67M FNO2D \& 841K U-Net under $32^2 \to 128^2$ zero-shot CFL extrapolation ($1.167$), while honestly exposing a slow-manifold identifiability boundary on native $128^2$ ($1.846$).}
+    \label{fig:the_well}
+\end{figure}
+
+Table~\ref{tab:nonlinear_pde} and Figures~\ref{fig:pdebench_dr}--\ref{fig:the_well} reveal a sharp, illuminating scientific picture:
+\begin{itemize}
+    \item On \textbf{PDEBench Diffusion--Reaction}, 4.9K-parameter \texttt{IMEX-RG-AMG} beats published 900-trajectory FNO by \textbf{2.02$\times$} (0.0593 vs.\ 0.1200) using 7.5$\times$ fewer trajectories and 540$\times$ fewer parameters, spontaneously recovers true diffusivities $[0.00098, 0.00477]$ (vs.\ $[0.001, 0.005]$), and under $32^2 \to 128^2$ zero-shot refinement ($16\times$ stiffer CFL) achieves \textbf{0.1482}—outperforming native-$128^2$ FNO2D (0.3052) and U-Net (0.2358), while \texttt{ExplicitFD} diverges to $10{,}689$.
+    \item $^\star$On \textbf{\textit{The Well} Gray--Scott} ($\Delta t = 10\,\text{s}$), \texttt{IMEX-RG-AMG} again eliminates the explicit CFL explosion ($53.92$ / $2{,}937$) and beats 2.67M FNO2D ($1.208$) and 841K U-Net ($2.459$) under zero-shot $32^2 \to 128^2$ refinement ($1.167$). However, on native $128^2$ it trails U-Net ($0.962$) and FNO2D ($1.154$) at $1.846$. Our diagnostic reveals why: plugging exact Gray--Scott reaction kinetics into our \texttt{SparseAMGSDIRK2Solve} yields \textbf{0.104} 100-step nRMSE ($>3\times$ better than U-Net), proving the implicit AMG solver is accurate; rather, across 95\% of a quasi-stationary Turing maze, $D\Delta w + R(w) \approx 0$, creating a degenerate $(D \to 0, R \to 0)$ slow-manifold valley during joint end-to-end learning (and explicit unbounded reaction MLPs destabilize at $\Delta t = 10\,\text{s}$ if trained on early nucleation frames).
+\end{itemize}
+
+\subsection{True 3D Volumetric PDEs ($16^3 \to 64^3$) and Strict $O(N)$ 2D Scaling to $512^2$}
+
+To validate dimension-agnostic scaling (Propositions~\ref{prop:planar}--\ref{prop:adjoint}), we train strictly on $16^3$ noisy 3D heterogeneous porous core-flooding volumes with 1-voxel impermeable baffles (zero 3D wall/BC labels) and extrapolate zero-shot up to $64^3 = 262{,}144$ voxels ($64\times$ volume, where 3D Self-Attention requires $>275\,\text{GiB}$ per head). Separately, we run the exact same 2{,}952-parameter $16\times 16$ 2D sparse checkpoint zero-shot up to $512\times 512$ ($1{,}024\times$ area).
+
+\begin{table}[t]
+\centering
+\caption{Zero-Shot 3D Volumetric Extrapolation ($16^3$ Train $\to$ $64^3 = 262{,}144$ Voxels, $R^2$ higher is better) and Strict $O(N)$ 2D Sparse Scaling up to $512^2$ on a single 8\,GB RTX~4060.}
+\label{tab:3d_and_sparse}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+\multicolumn{8}{c}{\textbf{Part A: True 3D Volumetric Heterogeneous Core-Flooding PDE ($16^3$ Train $\to$ $64^3$ Zero-Shot)}} \\
+\midrule
+Model & Params & $16^3$ (1$\times$) & $32^3$ (8$\times$) & $48^3$ (27$\times$) & \textbf{$64^3$ (64$\times$ Vol)} & $64^3$ MSE & $64^3$ Speed / VRAM \\
+\midrule
+3D U-Net & 380K & 88.92\% & 16.62\% & 23.46\% & $-4.32\%$ & 0.6821 & 12\,ms / 174\,MB \\
+3D ResNet & 335K & 90.82\% & 50.74\% & 28.91\% & 16.03\% & 0.5491 & 42\,ms / 188\,MB \\
+FNO3D (3D FFT) & 1.39M & 86.73\% & 27.76\% & 28.34\% & 8.76\% & 0.5966 & 11\,ms / 198\,MB \\
+\textbf{\texttt{RG-AMG-3D} (Ours)} & \textbf{4{,}009} & \textbf{99.99\%} & \textbf{99.98\%} & \textbf{99.94\%} & \textbf{99.57\%} & \textbf{0.00282} & 254\,ms / 352\,MB \\
+\midrule
+\multicolumn{8}{c}{\textbf{Part B: 2D Continuous PDE ($16^2$ Train $\to$ $256^2 / 512^2$ Zero-Shot, 1{,}024$\times$ Area)}} \\
+\midrule
+Model & Params & $16^2$ $R^2$ & $64^2$ $R^2$ & $128^2$ $R^2$ & \textbf{$256^2$ $R^2$} & $512^2$ Latency & $512^2$ Peak VRAM \\
+\midrule
+2D U-Net & 841K & 47.7\% & $-41.3\%$ & $-127.5\%$ & $-213.7\%$ & --- & --- \\
+FNO2D (ICLR '21) & 531K & 33.5\% & $-10.6\%$ & $-61.3\%$ & $-19.9\%$ & --- & --- \\
+2D FlashAttn Transformer & 138K & 32.7\% & 1.8\% & --- & --- & 62{,}098\,ms & $>4$\,GB \\
+\textbf{\texttt{RG-EBM-Sparse} (Ours)} & \textbf{2{,}952} & \textbf{99.0\%} & \textbf{99.6\%} & \textbf{97.1\%} & \textbf{90.0\%} (96.8\% clean) & \textbf{134.5\,ms} (\textbf{462$\times$}) & \textbf{261.7\,MB} (26 modes) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/fig13_3d_pde_64cubed.png}
+    \caption{True 3D volumetric heterogeneous core-flooding PDE ($16^3$ train $\to$ zero-shot $64^3 = 262{,}144$ voxels). \texttt{RG-AMG-3D} (4{,}009 params, Tentative AMG-PCG) achieves \textbf{99.57\%} $R^2$ (\textbf{211$\times$} lower MSE than 1.39M \texttt{FNO3D}) in 254\,ms / 352\,MB VRAM.}
+    \label{fig:3d_pde}
+\end{figure}
+
+In Table~\ref{tab:3d_and_sparse} and Figure~\ref{fig:3d_pde}, \texttt{RG-AMG-3D} outperforms 1.39M \texttt{FNO3D} by \textbf{211$\times$} in MSE and 3D U-Net by \textbf{242$\times$} at $64^3$, while 2D \texttt{RG-EBM-Sparse} collapses 262{,}144 nodes into 26 macroscopic modes in 9 scales (\texttt{nnz/$N$ = 8.26}, \textbf{462$\times$} faster than FlashAttention). On 2D binary bottleneck topology (3 seeds: 42/100/2026), \texttt{RG-Condense2D} (42K params) reaches \textbf{100.00$\pm$0.00\%} far-probe / \textbf{99.87$\pm$0.10\%} F1 at $64^2$, \textbf{100.0\%} exact grid with \textbf{0.000\%} wall leak at $256^2$ (11{,}651-step corridors), \textbf{102.4\,ms} at $512^2$ (\textbf{606$\times$} faster than FlashAttention), and \textbf{100.0\%} F1 across unseen curved continuum-limit refinements $\Delta x \in \{1/16, 1/32, 1/64\}$.
+
+% =========================================================================
+\section{Experimental Validation: Symbolic Reasoning and 2025 Frontier LMs}
+\label{sec:discrete_lm}
+% =========================================================================
+
+\subsection{1D Non-Solvable Group Automata ($S_5$) and Unsupervised Context-Free Syntax Trees}
+
+We test Propositions~\ref{prop:lie}--\ref{prop:kadanoff} on two notoriously hard formal benchmarks where constant-depth Transformers and diagonal SSMs hit theoretical ceilings:
+\begin{itemize}
+    \item \textbf{1D Non-Solvable Symmetric Group $S_5$ (120 classes, $L_{\text{train}}=32 \to L_{\text{eval}}=1{,}024 = 32\times$)}: With dense irrelevant noise tokens and zero token-importance labels, \texttt{RG-Condense Lie} (72.7K params, $\exp(\mathfrak{so}(5))$) achieves \textbf{96.8\%} ($L=128$), \textbf{90.5\%} noisy / \textbf{95.3\%} clean ($L=512$), and \textbf{81.5\%} clean ($L=1{,}024$), while 1D U-Net, ResNet, RoPE Transformer, and Diagonal SSM all collapse to uniform chance \textbf{0.8\%--1.1\%} at $L=512$ (Figure~\ref{fig:1d_symbolic} top).
+    \item \textbf{1D Unsupervised Non-Associative Mod-5 Quasigroup Syntax Trees (Depth 1--3 Train $\to$ Depth 7 Zero-Shot, \texttt{max\_len=301})}: Every leaf flip alters the root with probability 1 (20.0\% chance at every depth), with zero parse-tree or intermediate labels. Trained identically on depths 1--3, 1D U-Net (166K), 3-layer Bi-GRU (209K), and 4-layer RoPE Transformer (135K) collapse to \textbf{16.7\%--28.3\%} at Depth 7, whereas \texttt{RG-KadanoffTree1D} (48.4K params) achieves \textbf{100.0\%} across \emph{all five test depths} (1{,}520 / 1{,}520 zero errors), collapsing every depth-$D$ tree in exactly $D$ emergent parallel RG scales (Figure~\ref{fig:1d_symbolic} bottom).
+\end{itemize}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.92\linewidth]{../results/fig1_1d_grand_slam.png}\\[0.8em]
+    \includegraphics[width=0.92\linewidth]{../results/fig10_cfg_hierarchy.png}
+    \caption{\textbf{Top}: 1D group automata extrapolation ($L=32 \to 512$) on Polarity, $S_3$, and non-solvable $S_5$ (120 classes). \textbf{Bottom}: Unsupervised context-free syntax-tree evaluation (Depth 1--3 root-only training $\to$ Depth 7 zero-shot \textbf{100.0\%}, 1{,}520/1{,}520 zero errors).}
+    \label{fig:1d_symbolic}
+\end{figure}
+
+\subsection{2024--2025 \textit{FineWeb-Edu} + Python 3.12 + NVIDIA RULER MK-NIAH (Anti-Strawman Showdown)}
+
+To eliminate both outdated corpora and undertrained strawman baselines, we train six matched-scale ($\sim 2.7$--$3.3\text{M}$ params) open-vocabulary raw-byte causal LMs strictly at $L_{\text{train}} = 256$ (4{,}000 steps, $B=32$, 200-step warmup, cosine LR, $d_h=32$ enabling fused FlashAttention-2 on RoPE/YaRN/ALiBi) on \textbf{2024--2025 HuggingFace \textit{FineWeb-Edu}} \citep{penedo2024fineweb} (1{,}954 train / 344 unseen test docs, 12.55\,MB) + \textbf{Python~3.12 Stdlib} (78 train / 22 unseen test files) mixed with NVIDIA RULER-style multi-key needle-in-a-haystack (\texttt{MK-NIAH}, 1{,}024 keys $\times$ 1{,}024 values, chance $0.1\%$). Crucially, \texttt{RoPE-GPT}, \texttt{YaRN-RoPE} \citep{peng2024yarn}, and \texttt{ALiBi-GPT} \citep{press2022train} all converge to \textbf{100.0\%} in-distribution recall at $L=256$. We also include an exact chunkwise-WY implementation of \textbf{Gated DeltaNet} \citep{yang2025gated} (verified against sequential recurrence to $2.09\times 10^{-7}$) and an \emph{exact controlled ablation} of 2025 \textbf{MoBA / DeepSeek NSA} \citep{lu2025moba,yuan2025native} (\texttt{MoBA/NSA-MeanPool}) sharing the identical 2{,}752{,}152-parameter \texttt{RG-LM~v3} backbone with only \texttt{AMAX} replaced by \texttt{MeanPool1d}.
+
+\begin{table}[t]
+\centering
+\caption{Zero-Shot Length Extrapolation ($L_{\text{train}}=256 \to L_{\text{eval}}=8{,}192 = 32\times$) on 2024--2025 \textit{FineWeb-Edu}, Python~3.12 Stdlib, and RULER MK-NIAH (chance $0.1\%$), plus 32K GPU latency (RTX~4060, $B=1$, \texttt{bf16}).}
+\label{tab:lm_2025}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Model (Params) & 256 & 512 & 1K & 2K & \textbf{4K} & \textbf{8K (32$\times$)} & FW BPB ($256\!\to\!8\text{K}$) & Py BPB (8K) & 32K ms \\
+\midrule
+\texttt{RoPE-GPT} (3.28M) & 100.0 & 20.8 & 0.0 & 0.0 & 0.0 & 0.0 & $2.074 \!\to\! 5.217$ & 5.457 & \textbf{212} \\
+\texttt{ALiBi-GPT} (ICLR '22, 3.28M) & 100.0 & 100.0 & \textbf{99.2} & 81.2 & 50.0 & 0.0 & $2.068 \!\to\! 2.009$ & \textbf{1.553} & 2{,}528 \\
+\texttt{YaRN-RoPE} (ICLR '24, 3.28M) & 100.0 & 100.0 & 96.9 & \textbf{87.5} & 41.7 & 40.0 & $2.074 \!\to\! 3.633$ & 4.119 & \textbf{212} \\
+\texttt{Gated DeltaNet} (ICLR '25, 2.73M) & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & $\mathbf{2.023 \!\to\! 2.003}$ & 1.810 & 952$^\ddagger$ \\
+\texttt{MoBA/NSA-MeanPool} ('25 Abl., 2.75M) & 90.6 & 84.4 & 49.2 & 33.3 & 20.8 & 20.0 & $2.057 \!\to\! 2.026$ & 1.784 & 275 \\
+\midrule
+\textbf{\texttt{RG-LM~v3} (Ours, 2.75M, Sparse AMAX)} & 89.1 & 89.6 & 75.0 & 68.8 & \textbf{62.5} & \textbf{55.0} & $\mathbf{2.041 \!\to\! 2.035}$ & 1.889 & 407 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.98\linewidth]{../results/fig16_rg_lm_v3_2025_frontier.png}
+    \caption{2025--2026 Frontier Causal LM Benchmark on 2024--2025 \textit{FineWeb-Edu} + Python~3.12 + RULER MK-NIAH ($L_{\text{train}}=256 \to 8{,}192 = 32\times$). On the identical 2.75M backbone, Sparse \texttt{AMAX} beats 2025 \texttt{MoBA/NSA-MeanPool} by \textbf{3.00$\times$} at 4K and \textbf{2.75$\times$} at 8K, ranking \#1 at $16\times$--$32\times$ while preserving zero-drift \textit{FineWeb-Edu} BPB ($2.035$).}
+    \label{fig:lm_2025}
+\end{figure}
+
+Table~\ref{tab:lm_2025} and Figure~\ref{fig:lm_2025} yield three crisp conclusions:
+\begin{enumerate}
+    \item \textbf{Direct Causal Proof Against Mean-Pooled Sparse Attention (Proposition~\ref{prop:amax})}: Although \texttt{MoBA/NSA-MeanPool} slightly edges \texttt{RG-LM~v3} in-distribution ($90.6\%$ vs.\ $89.1\%$ at $L=256$), $1/M$ block dilution degrades it sharply to $20.8\%$ at 4K and $20.0\%$ at 8K, whereas Zero-Dilution Top-$K$ Sparse \texttt{AMAX} on the \emph{exact same} backbone retains \textbf{62.5\%} (\textbf{3.00$\times$}) at 4K and \textbf{55.0\%} (\textbf{2.75$\times$}) at 8K.
+    \item \textbf{Only Architecture Combining Extreme-Length Memory and Stable Language Modeling}: At $16\times$--$32\times$, \texttt{RG-LM~v3} is the sole model that simultaneously ranks \#1 in MK-NIAH retrieval ($62.5\% / 55.0\%$) and keeps \textit{FineWeb-Edu} BPB completely flat ($2.041 \to 2.035$). By contrast, \texttt{ALiBi} kills 8K retrieval to $0.0\%$ via its $-m_h \Delta t$ slope, \texttt{YaRN-RoPE} suffers severe BPB explosion ($2.074 \to 3.633$) alongside declining recall ($40.0\%$), and \texttt{Gated DeltaNet} achieves \#1 pure \textit{FineWeb-Edu} BPB ($2.003$) but $0.0\%$ exact high-entropy MK-NIAH recall ($^\ddagger$pure-PyTorch chunked reference without Triton kernels).
+    \item \textbf{Honest Boundaries}: At moderate extrapolation ($2\times$--$8\times$: 512--2K), 4-layer dense $O(L^2)$ \texttt{ALiBi} and \texttt{YaRN} still outperform our 2-RG-layer sparse model; \texttt{ALiBi} still leads pure Python BPB ($1.553$ vs.\ $1.889$); and pure-Python eager \texttt{torch.topk} makes \texttt{RG-LM~v3} ($407\,\text{ms}$, $6.2\times$ faster than \texttt{ALiBi}) $1.9\times$ slower than fused CUDA FlashAttention-2 ($212\,\text{ms}$) at 32K.
+\end{enumerate}
+
+% =========================================================================
+\section{Related Work}
+\label{sec:related}
+% =========================================================================
+
+\paragraph{Neural PDE Operators and Scientific Multigrid.} Fourier Neural Operators \citep{li2021fourier}, U-Nets \citep{ronneberger2015unet}, and Physics-Attention Transolver \citep{wu2024transolver} learn explicit feed-forward mappings from inputs to fields, typically requiring $10^5$--$10^7$ parameters and hundreds to thousands of training trajectories on PDEBench \citep{takamoto2022pdebench} and \textit{The Well} \citep{ohana2024well}. Classical Algebraic Multigrid \citep{ruge1987algebraic,vanek1996algebraic} achieves $O(N)$ resolution-independent elliptic solves when operators are known analytically. \textbf{RG-Condense} bridges these worlds by learning local physical energies purely from raw data and differentiating through $O(N)$ sparse AMG and SDIRK2 implicit solvers \citep{alexander1977diagonally,strang1968construction} via self-adjoint implicit differentiation \citep{bai2019deep}, achieving 2--3 orders of magnitude parameter reduction and unconditional CFL stability under zero-shot grid refinement.
+
+\paragraph{Algorithmic Extrapolation and Long-Context Language Models.} Theoretical analyses show that constant-depth Transformers reside in $\mathsf{TC}^0$ \citep{merrill2023parallelism} and learn brittle shortcuts on finite-state automata \citep{liu2023transformers}, while recurrent DeepThinking networks \citep{bansal2022end} scale compute linearly with grid diameter. For long-context LMs, length-extension methods include linear biases \citep{press2022train}, NTK-by-parts frequency scaling \citep{peng2024yarn}, linear-state gated delta recurrences \citep{yang2025gated,gu2024mamba}, and 2025 block-sparse attention methods such as DeepSeek NSA \citep{yuan2025native} and Kimi MoBA \citep{lu2025moba}. Our \texttt{RG-LM~v3} directly isolates and fixes the $1/M$ mean-pooling bottleneck shared by block-mean sparse routing via Zero-Dilution Top-$K$ sparse non-negative \texttt{AMAX} renormalization.
+
+% =========================================================================
+\section{Honest Limitations and Future Directions}
+\label{sec:limitations}
+% =========================================================================
+
+To ensure transparent scientific evaluation, we emphasize four concrete limitations of our current study:
+\begin{enumerate}
+    \item \textbf{Stiff Large-$\Delta t$ Quasi-Stationary Reaction Learning (\textit{The Well})}: While our L-stable implicit diffusion solver completely eliminates parabolic CFL explosions, learning unconstrained explicit reaction MLPs on large-$\Delta t$ ($\Delta t=10\,\text{s}$) quasi-stationary Turing patterns faces $(D \to 0, R \to 0)$ slow-manifold non-identifiability. Extending \texttt{IMEX-RG-AMG} with fully implicit Newton--AMG or dissipative-bounded reaction operators is an immediate priority.
+    \item \textbf{Moderate-Length ($2\times$--$8\times$) and Code-Indentation Gaps in \texttt{RG-LM~v3}}: Our current 2.75M prototype places RG routing on only 2 of 4 layers with a narrow local window ($w=32$), trailing 4-layer dense \texttt{ALiBi}/\texttt{YaRN} at 1K--2K and pure Python BPB. Increasing local window width ($w=64$--$128$) and applying RG routing at every layer should close this gap.
+    \item \textbf{Hardware Kernel Engineering}: Although \texttt{RG-LM~v3} exhibits strict $O(L \log L)$ scaling (already $6.2\times$ faster than \texttt{ALiBi} at 32K, and $275\,\text{ms}$ without eager \texttt{topk}), surpassing heavily optimized fused CUDA FlashAttention-2 ($212\,\text{ms}$ at 32K) in wall-clock speed requires a fused Triton kernel for \texttt{topk\_sparse\_relu} and hierarchical tree gathering.
+    \item \textbf{Single-GPU Model Scale}: All LM experiments were conducted at $\sim$3M parameters on a single 8\,GB GPU. Validating \texttt{RG-LM~v3} scaling laws at 100M--1B parameters across full multi-document RULER suites (including multi-hop variable tracking and QA) remains future work.
+\end{enumerate}
+
+% =========================================================================
+\section*{Broader Impact and Reproducibility Statement}
+% =========================================================================
+
+\paragraph{Broader Impact.} This work develops mathematically grounded, parameter-efficient multiscale neural architectures for scientific PDE simulation and long-context sequence modeling, verified entirely on a single consumer 8\,GB GPU. Improved accuracy and stability in surrogate PDE solvers can reduce computational energy costs in engineering and climate/fluid modeling, while sub-quadratic length-extrapolating language architectures lower long-context inference footprints. We foresee no direct harmful dual-use applications beyond standard considerations for general-purpose scientific and language modeling.
+
+\paragraph{Reproducibility.} All experiments use fixed seeds, official third-party datasets with verified MD5/SHA256 checksums (\texttt{PDEBench} from DaRUS, \textit{The Well} from Flatiron Institute, and \textit{FineWeb-Edu} via HuggingFace), exact \texttt{float64} \texttt{gradcheck} unit tests for all custom implicit-adjoint operators, and bit-for-bit causality tests ($0.00\times 10^0$) for all causal language models. Every number, table, and figure in this manuscript is generated directly by standalone scripts in the accompanying codebase.
+
+\bibliography{references}
+\bibliographystyle{tmlr}

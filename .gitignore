@@ -24,9 +24,16 @@ results/checkpoints/
 *.ckpt
 results/bench_2d_sparse_cache.json
 
-# OS / IDE Artifacts
+# OS / IDE Artifacts & LaTeX Intermediate Build Files
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 *.log
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk

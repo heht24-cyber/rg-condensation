@@ -2,6 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.4%2B-ee4c2c.svg)](https://pytorch.org/)
+[![Paper PDF](https://img.shields.io/badge/Paper_PDF-TMLR_Preprint-b31b1b.svg)](paper/rg_condense_preprint.pdf)
 [![Theory](https://img.shields.io/badge/Theory-8_Formal_Propositions-blue.svg)](THEORY.md)
 [![Chinese Report](https://img.shields.io/badge/中文完整报告-REPORT__ZH.md-orange.svg)](docs/REPORT_ZH.md)
 
