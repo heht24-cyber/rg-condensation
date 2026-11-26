@@ -2,10 +2,10 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.4%2B-ee4c2c.svg)](https://pytorch.org/)
-[![Theory](https://img.shields.io/badge/Theory-6_Formal_Propositions-blue.svg)](THEORY.md)
+[![Theory](https://img.shields.io/badge/Theory-8_Formal_Propositions-blue.svg)](THEORY.md)
 [![Chinese Report](https://img.shields.io/badge/中文完整报告-REPORT__ZH.md-orange.svg)](docs/REPORT_ZH.md)
 
-**Beyond fragmented $O(N^2)$ pairwise Attention and blurring geometric pooling**: an end-to-end physics-first neural architecture unifying **Least-Action Dynamic Condensation**, **Wilson–Kadanoff Renormalization Group (RG) Flows**, and **$O(N)$ Implicit-Adjoint Algebraic Multigrid (AMG)** across 1D non-solvable groups, 1D context-free syntax trees, 2D bottleneck percolation, continuum-limit PDEs ($\Delta x \to 0$), official NeurIPS 2022 **PDEBench**, and 3D volumetric fields ($64^3 = 262{,}144$ voxels).
+**Beyond fragmented $O(N^2)$ pairwise Attention and blurring geometric pooling**: an end-to-end physics-first neural architecture unifying **Least-Action Dynamic Condensation**, **Wilson–Kadanoff Renormalization Group (RG) Flows**, **$O(N)$ Implicit-Adjoint Algebraic Multigrid (AMG)**, and **Zero-Dilution Sparse `AMAX` Autoregressive Language Modeling** across 1D non-solvable groups, 1D context-free syntax trees, 2024–2025 **FineWeb-Edu** open-vocabulary LMs, 2D bottleneck percolation, continuum-limit PDEs ($\Delta x \to 0$), official **PDEBench** (steady Darcy + nonlinear 91-step Diffusion-Reaction), Polymathic AI's **The Well** (NeurIPS 2024/2025), and 3D volumetric fields ($64^3 = 262{,}144$ voxels).
 
 > **Every single result below was trained and verified from scratch on a single consumer 8 GB RTX 4060 Laptop GPU** — with zero wall labels, zero boundary masks, zero parse-tree labels, and zero hardcoded PDE equations.
 
@@ -20,11 +20,63 @@ flowchart LR
     VCycle --> Out["Sharp Scale- & Resolution-Invariant Field (Delta x -> 0)"]
 ```
 
-See [**THEORY.md**](THEORY.md) for all **six formal mathematical propositions** (Surjective $\exp(\mathfrak{so}(5))$, Quartic Percolation RG, Euler-Planar $O(N)$ Sparsity + Corollary 3B, Helmholtz Screening & Monotonic SPD Energy Descent, Kadanoff Block-Spin Syntax-Tree Closure, and Dimension-Agnostic $O(N)$ Implicit-Adjoint Sparse Multigrid) and [**docs/REPORT_ZH.md**](docs/REPORT_ZH.md) for the full Chinese research report and ablation autopsies.
+See [**THEORY.md**](THEORY.md) for all **eight formal mathematical propositions** (Surjective $\exp(\mathfrak{so}(5))$, Quartic Percolation RG, Euler-Planar $O(N)$ Sparsity + Corollary 3B, Helmholtz Screening & Monotonic SPD Energy Descent, Kadanoff Block-Spin Syntax-Tree Closure, Dimension-Agnostic $O(N)$ Implicit-Adjoint Sparse Multigrid, Strang-SDIRK2 Unconditional A-/L-Stability for Nonlinear PDEs, and Zero-Dilution Top-K Sparse `AMAX` Envelope Routing vs. Mean-Pooled Sparse Attention) and [**docs/REPORT_ZH.md**](docs/REPORT_ZH.md) for the full Chinese research report and honest failure autopsies.
 
 ---
 
 ## Headline Verified Benchmarks
+
+### 0A. Nonlinear Time-Dependent PDEs: Official PDEBench 2D Diffusion-Reaction & *The Well* (NeurIPS 2024/2025)
+Our **Strang-SDIRK2 Semi-Implicit `IMEX-RG-AMG`** (`models/imex_rg_amg.py`, **4.9K–8.6K params**, ZERO hardcoded PDE formulas, `float64` `gradcheck = True` for Neumann & Periodic BCs) combines a pointwise learned reaction MLP with an unconditionally A-/L-stable 2-stage $O(N)$ Sparse AMG implicit diffusion solve.
+
+#### Official PDEBench 2D Diffusion-Reaction (FitzHugh–Nagumo, 100 Unseen Test Trajs × 91 Steps, `t=9→100`)
+| Model (Train Trajs) | Params | Native `128×128` 91-Step `nRMSE` | **`32×32 → 128×128` Zero-Shot (`16×` Stiffer CFL!)** |
+|---|---:|---:|---:|
+| Published FNO (NeurIPS '22, **900** train) | ~1.2M | 0.1200 | — |
+| Published U-Net (NeurIPS '22, **900** train) | ~7.8M | 0.8400 | — |
+| `ExplicitFD` Ablation (120 train — Violates CFL!) | 4,948 | `10,536.0` (Explodes in 6 steps!) | `10,688.9` (Explodes!) |
+| Transolver2D (ICML '24, 120 train) | 131K | 0.7310 | 0.7557 |
+| FNO2D (ICLR '21, 120 train) | 2.67M | 0.3052 | 0.3449 |
+| U-Net (PDEBench Std, 120 train) | 841K | 0.2358 | 0.8585 |
+| **`IMEX-RG-AMG` (Ours, ONLY 120 train!)** | **4,948** (`540×` smaller!) | **`0.0593`** (`2.02×` better than pub. 900-traj FNO!) | **`0.1482`** (beats native `128×128` FNO & U-Net!) |
+
+- Spontaneously recovers `[D_u, D_v] = [0.00098, 0.00477]` vs ground truth `[0.00100, 0.00500]` from raw trajectories alone.
+
+![Official PDEBench 2D Diffusion-Reaction IMEX-RG-AMG](results/fig17_pdebench_diff_react_imex.png)
+
+#### Polymathic AI *The Well* (NeurIPS 2024/2025) Gray-Scott Turing Mazes (`128×128`, 100 Steps `+1,000s`, Periodic BCs — Honest Boundary Test!)
+| Model | Params | Native `128×128` 100-Step `VRMSE` | **`32×32 → 128×128` Zero-Shot (`16×` CFL) `VRMSE`** |
+|---|---:|---:|---:|
+| `ExplicitFD` Ablation (Violates CFL!) | 8,644 | `2,936.9` (Explodes!) | `53.92` (Explodes!) |
+| U-Net | 841K | **`0.962`** | `2.459` |
+| FNO2D (ICLR '21) | 2.67M | `1.154` | `1.208` |
+| Transolver2D (ICML '24) | 131K | `1.237` | **`1.144`** |
+| **`IMEX-RG-AMG` (Ours)** | **8,644** (`309×` smaller!) | `1.846` *(Honest slow-manifold boundary!)* | **`1.167`** (beats `2.67M` FNO2D & `841K` U-Net!) |
+
+- **Honest scientific finding**: While our `SparseAMGSDIRK2Solve` hits `0.104` 100-step nRMSE given exact reaction dynamics and beats `2.67M` FNO2D & `841K` U-Net under `32→128` zero-shot CFL extrapolation, joint learning of `(D, N_theta)` directly on quasi-stationary `128×128` Turing mazes ($D\Delta w + R(w) \approx 0$ across 95% of pixels with stiff $\Delta t = 10\,\text{s}$) suffers slow-manifold `(D → 0, R → 0)` identifiability drift on native `128×128` — identifying implicit/dissipative-bounded reaction learning as a concrete open problem.
+
+![Polymathic AI The Well Gray-Scott Turing Mazes](results/fig18_the_well_gray_scott_imex.png)
+
+---
+
+### 0B. 2025–2026 Frontier Open-Vocabulary Causal LM (`FineWeb-Edu` + `Python 3.12` + NVIDIA RULER MK-NIAH)
+Trained strictly at `L_train = 256` raw bytes on **2024–2025 HuggingFace `FineWeb-Edu`** (`12.55 MB`, 1,954 train / 344 unseen test docs) + **Real Python 3.12 Stdlib** (zero BPE, zero 2015 toy corpora!), evaluated zero-shot up to **`L = 8,192 (32×)`** and profiled up to **`L = 32,768`** against fully-converged (`100.0%` ID!) modern 2022–2025 architectures (`exp_rg_lm_2025_frontier.py`):
+
+| Model (Params) | MK-NIAH `256` (1×) | `1K` (4×) | `2K` (8×) | **`4K` (16×)** | **`8K` (32×!)** | Pure **FineWeb-Edu** BPB (`256→8K`) | Pure **Python** BPB (`8K`) | Speed `@32K` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`RG-LM v3` (Ours, `2.75M` — Parallel Sparse `AMAX` RG)** | `89.1%` | `75.0%` | `68.8%` | **`62.5%` (#1!)** | **`55.0%` (#1!)** | **`2.041 → 2.035`** (Zero drift!) | `1.889` | `407 ms` ($O(L\log L)$) |
+| **`MoBA/NSA-MeanPool` (Feb '25 Ablation, `2.75M`, Identical Backbone!)** | `90.6%` | `49.2%` | `33.3%` | `20.8%` | `20.0%` | `2.057 → 2.026` | `1.784` | `275 ms` ($O(L\log L)$) |
+| **`Gated DeltaNet` (ICLR '25, `2.73M`, Qwen3-Next Family)** | `0.0%` | `0.0%` | `0.0%` | `0.0%` | `0.0%` | **`2.023 → 2.003` (#1!)** | `1.810` | `952 ms` (PyTorch) |
+| **`YaRN-RoPE-GPT` (ICLR '24, `3.28M`, FlashAttn-2)** | `100.0%` | `96.9%` | `87.5%` | `41.7%` | `40.0%` | `2.074 → 3.633` (Explodes!) | `4.119` (Explodes!) | **`212 ms`** ($O(L^2)$) |
+| **`ALiBi-GPT` (ICLR '22, `3.28M`, Linear Bias)** | `100.0%` | **`99.2%`** | `81.2%` | `50.0%` | `0.0%` (Dead!) | `2.068 → 2.009` | **`1.553` (#1!)** | `2,528 ms` ($O(L^2)$) |
+| **`RoPE-GPT` (Standard Llama, `3.28M`, FlashAttn-2)** | `100.0%` | `0.0%` | `0.0%` | `0.0%` | `0.0%` | `2.074 → 5.217` (Implodes!) | `5.457` (Implodes!) | **`212 ms`** ($O(L^2)$) |
+
+- **Causal Proof vs. 2025 Mean-Pooled Sparse Attention (`MoBA / DeepSeek-NSA`)**: On the exact same `2,752,152`-param backbone (where `MoBA/NSA` slightly leads at `L=256`: `90.6%` vs `89.1%`), replacing `MeanPool1d` with Zero-Dilution Top-K Sparse `AMAX` yields **`3.00×` higher recall at `4K` (`62.5%` vs `20.8%`)** and **`2.75×` at `8K` (`55.0%` vs `20.0%`)**.
+- **Honest Limitations**: At moderate `2×–8×` (`512–2K`), 4-layer dense $O(L^2)$ `ALiBi`/`YaRN` still lead our 2-RG-layer model; `ALiBi` still leads pure Python BPB (`1.553` vs `1.889` due to wider medium-range context); and pure-Python eager `torch.topk` remains `1.9×` slower than fused CUDA FlashAttention-2 at 32K (a custom Triton kernel is needed to turn $O(L\log L)$ into wall-clock superiority over FlashAttn-2 at 8K–32K).
+
+![2025-2026 Frontier Causal LM Extrapolation on FineWeb-Edu](results/fig16_rg_lm_v3_2025_frontier.png)
+
+---
 
 ### 1. Official Third-Party Benchmark: PDEBench 2D Darcy Flow (Takamoto et al., NeurIPS 2022)
 Evaluated on the MD5-verified official DaRUS datasets (`2D_DarcyFlow_beta1.0_Train.hdf5` & `2D_DarcyFlow_beta100.0_Train.hdf5`) using the official held-out test split `[9000:10000]` and official `nRMSE` metric (`||u_pred - u_true||_2 / ||u_true||_2`).
@@ -108,14 +160,22 @@ pip install torch --index-url https://download.pytorch.org/whl/cu126
 pip install -r requirements.txt
 ```
 
-### 2. Reproduce Official PDEBench & 3D Volumetric Benchmarks
+### 2. Reproduce Official PDEBench, *The Well* (NeurIPS '24/25), 3D Volumetric & 2025 *FineWeb-Edu* LM Benchmarks
 ```bash
-# Download & MD5-verify official PDEBench 2D Darcy Flow HDF5 datasets (~2.5 GB total)
+# Download & MD5-verify official PDEBench HDF5 datasets (Darcy beta=1.0/100.0 + 2D Diffusion-Reaction)
 python scripts/download_pdebench.py
 
-# Run Official PDEBench 2D Darcy Flow (beta=1.0 zero-shot 32->128, full 128, & hardest beta=100.0)
+# Run Official PDEBench 2D Darcy Flow & 2D Nonlinear Diffusion-Reaction (91-step rollout + 32->128 16x CFL!)
 python exp_pdebench_darcy.py
 python run_pdebench_rg_refined.py
+python exp_pdebench_diff_react.py
+
+# Run Polymathic AI 'The Well' (NeurIPS 2024/2025) Gray-Scott Turing Mazes (after placing valid/test_maze.hdf5 in data/the_well/)
+python exp_the_well_gray_scott.py
+
+# Fetch 2024-2025 FineWeb-Edu (12.55 MB) & run 6-Model Frontier Causal LM Showdown (RG-LM v3 vs MoBA/NSA, Gated DeltaNet, YaRN, ALiBi, RoPE)
+python scripts/fetch_fineweb_edu.py
+python exp_rg_lm_2025_frontier.py
 
 # Run 3D Volumetric Heterogeneous PDE (16^3 train -> zero-shot 32^3, 48^3, 64^3 = 262,144 voxels)
 python exp_3d_heterogeneous_pde.py
@@ -151,14 +211,18 @@ python exp_2d_darcy_flow.py
 ## Repository Layout
 ```text
 rg-condensation/
-├── THEORY.md                       # 6 formal mathematical propositions & proofs
-├── docs/REPORT_ZH.md               # Full Chinese research report & physical autopsies
+├── THEORY.md                       # 8 formal mathematical propositions & proofs
+├── docs/REPORT_ZH.md               # Full Chinese research report & honest failure autopsies
 ├── models/
 │   ├── rg_condense_1d.py           # 1D RG-Condense Lie (surjective exp(so(5)) + Least Action)
+│   ├── rg_lm.py / rg_lm_v3.py      # 100% GPU-Parallel Zero-Dilution Top-K Sparse AMAX RG-LM v3
+│   ├── lm_frontier_baselines.py    # 2022-2025 Baselines: Gated DeltaNet (ICLR '25), MoBA/NSA, YaRN, ALiBi, RoPE
 │   ├── rg_condense.py              # 2D Potts Phase-Coherence + Quartic Percolation RG
 │   ├── rg_condense_sparse.py       # Strict O(N) Euler-Planar Sparse 2D Topology Engine (512x512)
 │   ├── rg_ebm_sparse.py            # Strict O(N) Sparse Smoothed-Aggregation PDE Engine (512x512)
 │   ├── rg_amg_implicit.py          # Universal 2D/3D O(N) Implicit-Adjoint Sparse AMG-PCG Engine
+│   ├── imex_rg_amg.py              # 2nd-Order Strang-SDIRK2 Semi-Implicit IMEX-RG-AMG Nonlinear PDE Solver
+│   ├── pde_rollout_baselines.py    # Residual Autoregressive FNO2D, U-Net, Transolver2D & ExplicitFD Ablation
 │   ├── fno_baseline.py             # 2D Fourier Neural Operator (Li et al., ICLR 2021)
 │   ├── transolver_baseline.py      # 2D Physics-Attention Transolver (Wu et al., ICML 2024)
 │   ├── baselines.py                # 2D U-Net, ResNet, FlashAttn Transformer, DeepThinking
@@ -166,9 +230,11 @@ rg-condensation/
 ├── data/
 │   ├── seq_crucible_1d.py          # 1D Polarity / S3 / Non-Solvable S5 generators
 │   └── bottleneck_world.py         # 2D 1-pixel bottleneck maze & continuum-limit generators
-├── scripts/download_pdebench.py    # Resumable MD5-verified official PDEBench downloader
+├── scripts/
+│   ├── download_pdebench.py        # Resumable MD5-verified official PDEBench downloader (Darcy & Diff-React)
+│   └── fetch_fineweb_edu.py        # Clean document-split 2024-2025 FineWeb-Edu fetcher
 ├── exp_*.py / train_eval_*.py      # End-to-end reproducible experiment & visualization scripts
-└── results/                        # JSON logs + 14 publication-grade figures (fig1..fig14)
+└── results/                        # JSON logs + 18 publication-grade figures (fig1..fig18)
 ```
 
 ## Citation

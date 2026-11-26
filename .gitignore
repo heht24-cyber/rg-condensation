@@ -8,9 +8,12 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# Large Datasets (downloaded via scripts/download_pdebench.py)
+# Large Datasets (downloaded via scripts/download_pdebench.py & scripts/fetch_fineweb_edu.py)
 data/pdebench/*.hdf5
 data/pdebench/*.h5
+data/the_well/
+data/text/*.jsonl
+data/text/*.txt
 *.hdf5
 *.h5
 

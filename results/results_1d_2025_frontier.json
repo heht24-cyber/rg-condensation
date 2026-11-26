@@ -1,0 +1,722 @@
+{
+  "rg_lm_v3": {
+    "params": 2752152,
+    "train_sec": 569.1,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0408
+      },
+      "512": {
+        "pure_bpb": 1.9951
+      },
+      "1024": {
+        "pure_bpb": 2.0382
+      },
+      "2048": {
+        "pure_bpb": 1.9864
+      },
+      "4096": {
+        "pure_bpb": 2.0322
+      },
+      "8192": {
+        "pure_bpb": 2.0349
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.7465,
+        "long_ident_bpb": 1.3696
+      },
+      "512": {
+        "pure_bpb": 1.696,
+        "long_ident_bpb": 1.5294
+      },
+      "1024": {
+        "pure_bpb": 1.7427,
+        "long_ident_bpb": 1.5947
+      },
+      "2048": {
+        "pure_bpb": 1.7289,
+        "long_ident_bpb": 1.6498
+      },
+      "4096": {
+        "pure_bpb": 1.778,
+        "long_ident_bpb": 1.2841
+      },
+      "8192": {
+        "pure_bpb": 1.889,
+        "long_ident_bpb": 1.9338
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 89.06,
+        "char_acc": 94.53,
+        "fineweb_acc": 88.54,
+        "python_acc": 89.58,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 89.58,
+        "char_acc": 94.79,
+        "fineweb_acc": 88.54,
+        "python_acc": 90.62,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 75.0,
+        "char_acc": 87.5,
+        "fineweb_acc": 79.69,
+        "python_acc": 70.31,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 68.75,
+        "char_acc": 83.33,
+        "fineweb_acc": 75.0,
+        "python_acc": 62.5,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 62.5,
+        "char_acc": 81.25,
+        "fineweb_acc": 50.0,
+        "python_acc": 75.0,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 55.0,
+        "char_acc": 75.0,
+        "fineweb_acc": 66.67,
+        "python_acc": 37.5,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 16.35,
+        "vram_mb": 94.2
+      },
+      "1024": {
+        "ms": 8.65,
+        "vram_mb": 169.8
+      },
+      "4096": {
+        "ms": 36.64,
+        "vram_mb": 477.3
+      },
+      "8192": {
+        "ms": 87.54,
+        "vram_mb": 879.6
+      },
+      "16384": {
+        "ms": 181.71,
+        "vram_mb": 1700.2
+      },
+      "32768": {
+        "ms": 407.36,
+        "vram_mb": 3311.0
+      }
+    }
+  },
+  "moba_nsa": {
+    "params": 2752152,
+    "train_sec": 533.5,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0573
+      },
+      "512": {
+        "pure_bpb": 2.0175
+      },
+      "1024": {
+        "pure_bpb": 2.0567
+      },
+      "2048": {
+        "pure_bpb": 1.9971
+      },
+      "4096": {
+        "pure_bpb": 2.0431
+      },
+      "8192": {
+        "pure_bpb": 2.0255
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.7306,
+        "long_ident_bpb": 1.3475
+      },
+      "512": {
+        "pure_bpb": 1.6694,
+        "long_ident_bpb": 1.4691
+      },
+      "1024": {
+        "pure_bpb": 1.7235,
+        "long_ident_bpb": 1.5607
+      },
+      "2048": {
+        "pure_bpb": 1.6996,
+        "long_ident_bpb": 1.6957
+      },
+      "4096": {
+        "pure_bpb": 1.7356,
+        "long_ident_bpb": 1.2565
+      },
+      "8192": {
+        "pure_bpb": 1.7838,
+        "long_ident_bpb": 1.7442
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 90.62,
+        "char_acc": 95.05,
+        "fineweb_acc": 89.58,
+        "python_acc": 91.67,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 84.38,
+        "char_acc": 92.19,
+        "fineweb_acc": 89.58,
+        "python_acc": 79.17,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 49.22,
+        "char_acc": 72.66,
+        "fineweb_acc": 43.75,
+        "python_acc": 54.69,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 33.33,
+        "char_acc": 59.38,
+        "fineweb_acc": 33.33,
+        "python_acc": 33.33,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 20.83,
+        "char_acc": 52.08,
+        "fineweb_acc": 25.0,
+        "python_acc": 16.67,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 20.0,
+        "char_acc": 50.0,
+        "fineweb_acc": 25.0,
+        "python_acc": 12.5,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 6.54,
+        "vram_mb": 87.7
+      },
+      "1024": {
+        "ms": 16.68,
+        "vram_mb": 144.3
+      },
+      "4096": {
+        "ms": 24.92,
+        "vram_mb": 371.4
+      },
+      "8192": {
+        "ms": 56.04,
+        "vram_mb": 669.5
+      },
+      "16384": {
+        "ms": 110.93,
+        "vram_mb": 1282.6
+      },
+      "32768": {
+        "ms": 275.43,
+        "vram_mb": 2476.4
+      }
+    }
+  },
+  "gated_deltanet": {
+    "params": 2725496,
+    "train_sec": 348.9,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0231
+      },
+      "512": {
+        "pure_bpb": 1.9643
+      },
+      "1024": {
+        "pure_bpb": 2.0127
+      },
+      "2048": {
+        "pure_bpb": 1.9363
+      },
+      "4096": {
+        "pure_bpb": 2.0122
+      },
+      "8192": {
+        "pure_bpb": 2.0032
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.7825,
+        "long_ident_bpb": 1.5055
+      },
+      "512": {
+        "pure_bpb": 1.705,
+        "long_ident_bpb": 1.6498
+      },
+      "1024": {
+        "pure_bpb": 1.7592,
+        "long_ident_bpb": 1.7203
+      },
+      "2048": {
+        "pure_bpb": 1.6979,
+        "long_ident_bpb": 1.7436
+      },
+      "4096": {
+        "pure_bpb": 1.7729,
+        "long_ident_bpb": 1.4136
+      },
+      "8192": {
+        "pure_bpb": 1.8103,
+        "long_ident_bpb": 1.8925
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 0.0,
+        "char_acc": 4.56,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 0.0,
+        "char_acc": 2.08,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 0.0,
+        "char_acc": 1.56,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 0.0,
+        "char_acc": 4.17,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 0.0,
+        "char_acc": 6.25,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 0.0,
+        "char_acc": 0.0,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 26.54,
+        "vram_mb": 76.3
+      },
+      "1024": {
+        "ms": 65.99,
+        "vram_mb": 93.3
+      },
+      "4096": {
+        "ms": 217.99,
+        "vram_mb": 159.5
+      },
+      "8192": {
+        "ms": 418.52,
+        "vram_mb": 247.8
+      },
+      "16384": {
+        "ms": 824.33,
+        "vram_mb": 425.8
+      },
+      "32768": {
+        "ms": 951.83,
+        "vram_mb": 781.7
+      }
+    }
+  },
+  "rope_gpt": {
+    "params": 3281408,
+    "train_sec": 97.7,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0742
+      },
+      "512": {
+        "pure_bpb": 2.5999
+      },
+      "1024": {
+        "pure_bpb": 3.8227
+      },
+      "2048": {
+        "pure_bpb": 4.5125
+      },
+      "4096": {
+        "pure_bpb": 4.8921
+      },
+      "8192": {
+        "pure_bpb": 5.217
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.6608,
+        "long_ident_bpb": 1.2441
+      },
+      "512": {
+        "pure_bpb": 2.3464,
+        "long_ident_bpb": 2.9207
+      },
+      "1024": {
+        "pure_bpb": 3.8472,
+        "long_ident_bpb": 4.8555
+      },
+      "2048": {
+        "pure_bpb": 4.6567,
+        "long_ident_bpb": 5.7364
+      },
+      "4096": {
+        "pure_bpb": 5.4578,
+        "long_ident_bpb": 6.2955
+      },
+      "8192": {
+        "pure_bpb": 5.4567,
+        "long_ident_bpb": 6.3958
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 100.0,
+        "char_acc": 100.0,
+        "fineweb_acc": 100.0,
+        "python_acc": 100.0,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 20.83,
+        "char_acc": 41.15,
+        "fineweb_acc": 24.48,
+        "python_acc": 17.19,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 0.0,
+        "char_acc": 6.64,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 0.0,
+        "char_acc": 0.0,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 0.0,
+        "char_acc": 2.08,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 0.0,
+        "char_acc": 0.0,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 3.82,
+        "vram_mb": 80.4
+      },
+      "1024": {
+        "ms": 3.65,
+        "vram_mb": 87.0
+      },
+      "4096": {
+        "ms": 6.06,
+        "vram_mb": 109.6
+      },
+      "8192": {
+        "ms": 16.83,
+        "vram_mb": 140.1
+      },
+      "16384": {
+        "ms": 59.63,
+        "vram_mb": 202.2
+      },
+      "32768": {
+        "ms": 212.48,
+        "vram_mb": 326.3
+      }
+    }
+  },
+  "yarn_rope": {
+    "params": 3281408,
+    "train_sec": 97.7,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0742
+      },
+      "512": {
+        "pure_bpb": 2.1058
+      },
+      "1024": {
+        "pure_bpb": 2.3225
+      },
+      "2048": {
+        "pure_bpb": 2.6116
+      },
+      "4096": {
+        "pure_bpb": 3.1987
+      },
+      "8192": {
+        "pure_bpb": 3.6328
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.6608,
+        "long_ident_bpb": 1.2441
+      },
+      "512": {
+        "pure_bpb": 1.737,
+        "long_ident_bpb": 1.2905
+      },
+      "1024": {
+        "pure_bpb": 2.0727,
+        "long_ident_bpb": 1.6975
+      },
+      "2048": {
+        "pure_bpb": 2.4823,
+        "long_ident_bpb": 2.3943
+      },
+      "4096": {
+        "pure_bpb": 3.3272,
+        "long_ident_bpb": 3.5415
+      },
+      "8192": {
+        "pure_bpb": 4.1188,
+        "long_ident_bpb": 4.5508
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 100.0,
+        "char_acc": 100.0,
+        "fineweb_acc": 100.0,
+        "python_acc": 100.0,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 100.0,
+        "char_acc": 100.0,
+        "fineweb_acc": 100.0,
+        "python_acc": 100.0,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 96.88,
+        "char_acc": 98.44,
+        "fineweb_acc": 96.88,
+        "python_acc": 96.88,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 87.5,
+        "char_acc": 93.75,
+        "fineweb_acc": 100.0,
+        "python_acc": 75.0,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 41.67,
+        "char_acc": 66.67,
+        "fineweb_acc": 58.33,
+        "python_acc": 25.0,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 40.0,
+        "char_acc": 65.0,
+        "fineweb_acc": 41.67,
+        "python_acc": 37.5,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 2.59,
+        "vram_mb": 80.4
+      },
+      "1024": {
+        "ms": 3.05,
+        "vram_mb": 87.0
+      },
+      "4096": {
+        "ms": 7.04,
+        "vram_mb": 109.6
+      },
+      "8192": {
+        "ms": 19.03,
+        "vram_mb": 140.1
+      },
+      "16384": {
+        "ms": 58.7,
+        "vram_mb": 202.2
+      },
+      "32768": {
+        "ms": 212.93,
+        "vram_mb": 326.3
+      }
+    }
+  },
+  "alibi_gpt": {
+    "params": 3281408,
+    "train_sec": 95.1,
+    "fineweb_edu": {
+      "256": {
+        "pure_bpb": 2.0681
+      },
+      "512": {
+        "pure_bpb": 2.0026
+      },
+      "1024": {
+        "pure_bpb": 2.0382
+      },
+      "2048": {
+        "pure_bpb": 1.9711
+      },
+      "4096": {
+        "pure_bpb": 2.022
+      },
+      "8192": {
+        "pure_bpb": 2.0093
+      }
+    },
+    "python": {
+      "256": {
+        "pure_bpb": 1.6078,
+        "long_ident_bpb": 0.8885
+      },
+      "512": {
+        "pure_bpb": 1.5338,
+        "long_ident_bpb": 1.0951
+      },
+      "1024": {
+        "pure_bpb": 1.5315,
+        "long_ident_bpb": 1.1443
+      },
+      "2048": {
+        "pure_bpb": 1.4943,
+        "long_ident_bpb": 1.2062
+      },
+      "4096": {
+        "pure_bpb": 1.5154,
+        "long_ident_bpb": 0.8937
+      },
+      "8192": {
+        "pure_bpb": 1.5526,
+        "long_ident_bpb": 1.4784
+      }
+    },
+    "ruler_niah": {
+      "256": {
+        "exact_acc": 100.0,
+        "char_acc": 100.0,
+        "fineweb_acc": 100.0,
+        "python_acc": 100.0,
+        "n_queries": 384
+      },
+      "512": {
+        "exact_acc": 100.0,
+        "char_acc": 100.0,
+        "fineweb_acc": 100.0,
+        "python_acc": 100.0,
+        "n_queries": 384
+      },
+      "1024": {
+        "exact_acc": 99.22,
+        "char_acc": 99.61,
+        "fineweb_acc": 98.44,
+        "python_acc": 100.0,
+        "n_queries": 128
+      },
+      "2048": {
+        "exact_acc": 81.25,
+        "char_acc": 86.46,
+        "fineweb_acc": 87.5,
+        "python_acc": 75.0,
+        "n_queries": 48
+      },
+      "4096": {
+        "exact_acc": 50.0,
+        "char_acc": 68.75,
+        "fineweb_acc": 50.0,
+        "python_acc": 50.0,
+        "n_queries": 24
+      },
+      "8192": {
+        "exact_acc": 0.0,
+        "char_acc": 12.5,
+        "fineweb_acc": 0.0,
+        "python_acc": 0.0,
+        "n_queries": 20
+      }
+    },
+    "speed_vram": {
+      "256": {
+        "ms": 3.23,
+        "vram_mb": 82.5
+      },
+      "1024": {
+        "ms": 3.9,
+        "vram_mb": 134.4
+      },
+      "4096": {
+        "ms": 44.01,
+        "vram_mb": 349.5
+      },
+      "8192": {
+        "ms": 169.77,
+        "vram_mb": 638.2
+      },
+      "16384": {
+        "ms": 634.0,
+        "vram_mb": 1216.3
+      },
+      "32768": {
+        "ms": 2528.21,
+        "vram_mb": 2372.5
+      }
+    }
+  }
+}

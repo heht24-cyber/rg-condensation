@@ -27,6 +27,11 @@ DATASETS = {
         "https://darus.uni-stuttgart.de/api/access/datafile/133221",
         "7c09f3b1bb097737d3fd52ffb0c6f1c8",
     ),
+    "diff_react": (
+        "2D_diff-react_NA_NA.h5",
+        "https://darus.uni-stuttgart.de/api/access/datafile/133017",
+        "b8d0b86064193195ddc30c33be5dc949",
+    ),
 }
 
 
@@ -67,12 +72,12 @@ def download_one(beta: str, out_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--beta", choices=["1.0", "100.0", "all"], default="all")
+    parser.add_argument("--beta", choices=["1.0", "100.0", "diff_react", "all"], default="all")
     parser.add_argument("--out_dir", type=Path, default=Path("data/pdebench"))
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    targets = ["1.0", "100.0"] if args.beta == "all" else [args.beta]
+    targets = ["1.0", "100.0", "diff_react"] if args.beta == "all" else [args.beta]
     for b in targets:
         download_one(b, args.out_dir)
 
