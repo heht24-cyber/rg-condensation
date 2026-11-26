@@ -1,8 +1,9 @@
 # RG-Condense: Least-Action Renormalization Group Condensation (1D, 2D & 3D)
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24563761.svg)](https://doi.org/10.5281/zenodo.24563761)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.4%2B-ee4c2c.svg)](https://pytorch.org/)
-[![Paper PDF](https://img.shields.io/badge/Paper_PDF-TMLR_Preprint-b31b1b.svg)](paper/rg_condense_preprint.pdf)
+[![Paper PDF](https://img.shields.io/badge/Paper_PDF-Zenodo_Preprint-b31b1b.svg)](paper/rg_condense_preprint.pdf)
 [![Theory](https://img.shields.io/badge/Theory-8_Formal_Propositions-blue.svg)](THEORY.md)
 [![Chinese Report](https://img.shields.io/badge/中文完整报告-REPORT__ZH.md-orange.svg)](docs/REPORT_ZH.md)
 
@@ -212,6 +213,7 @@ python exp_2d_darcy_flow.py
 ## Repository Layout
 ```text
 rg-condensation/
+├── paper/                          # Full TMLR-formatted LaTeX paper (preprint & double-blind PDFs)
 ├── THEORY.md                       # 8 formal mathematical propositions & proofs
 ├── docs/REPORT_ZH.md               # Full Chinese research report & honest failure autopsies
 ├── models/
@@ -241,10 +243,12 @@ rg-condensation/
 ## Citation
 ```bibtex
 @misc{he2026rgcondense,
-  author = {He, Haotian},
-  title  = {RG-Condense: Least-Action Renormalization Group Condensation for 1D, 2D, and 3D Scale-Invariant Reasoning and Physics},
-  year   = {2026},
-  url    = {https://github.com/heht24-cyber/rg-condensation},
-  note   = {Open-source research release (6 formal propositions, 1D S5/CFG, 2D/3D O(N) Sparse RG-AMG, Official PDEBench)}
+  author    = {He, Haotian},
+  title     = {RG-Condense: Least-Action Renormalization Group Condensation for Scale-Invariant Reasoning, Continuous Physics, and Long-Context Sequences},
+  year      = {2026},
+  month     = nov,
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.24563761},
+  url       = {https://doi.org/10.5281/zenodo.24563761}
 }
 ```
