@@ -1,0 +1,245 @@
+{
+  "benchmark": {
+    "rg_sparse": {
+      "16": {
+        "ms": 31.52,
+        "vram_mb": 11.5,
+        "oom": false
+      },
+      "32": {
+        "ms": 27.82,
+        "vram_mb": 12.9,
+        "oom": false
+      },
+      "64": {
+        "ms": 47.06,
+        "vram_mb": 18.8,
+        "oom": false
+      },
+      "128": {
+        "ms": 45.27,
+        "vram_mb": 42.5,
+        "oom": false
+      },
+      "256": {
+        "ms": 53.31,
+        "vram_mb": 137.2,
+        "oom": false
+      },
+      "512": {
+        "ms": 102.43,
+        "vram_mb": 516.7,
+        "oom": false
+      }
+    },
+    "rg_dense": {
+      "16": {
+        "ms": 18.03,
+        "vram_mb": 12.2,
+        "oom": false
+      },
+      "32": {
+        "ms": 16.5,
+        "vram_mb": 29.3,
+        "oom": false
+      },
+      "64": {
+        "ms": 52.7,
+        "vram_mb": 277.5,
+        "oom": false
+      },
+      "128": {
+        "ms": 1136.0,
+        "vram_mb": 4275.7,
+        "oom": false
+      },
+      "256": {
+        "ms": null,
+        "vram_mb": null,
+        "oom": true,
+        "err": "CUDA OOM (16.00 GiB)"
+      },
+      "512": {
+        "ms": null,
+        "vram_mb": null,
+        "oom": true,
+        "err": "CUDA OOM (256.00 GiB)"
+      }
+    },
+    "transformer": {
+      "16": {
+        "ms": 1.37,
+        "vram_mb": 11.6,
+        "oom": false
+      },
+      "32": {
+        "ms": 1.85,
+        "vram_mb": 13.5,
+        "oom": false
+      },
+      "64": {
+        "ms": 16.28,
+        "vram_mb": 21.1,
+        "oom": false
+      },
+      "128": {
+        "ms": 248.54,
+        "vram_mb": 51.2,
+        "oom": false
+      },
+      "256": {
+        "ms": 3874.96,
+        "vram_mb": 172.0,
+        "oom": false
+      },
+      "512": {
+        "ms": 62097.73,
+        "vram_mb": 655.7,
+        "oom": false
+      }
+    },
+    "unet": {
+      "16": {
+        "ms": 1.6,
+        "vram_mb": 11.5,
+        "oom": false
+      },
+      "32": {
+        "ms": 1.58,
+        "vram_mb": 11.8,
+        "oom": false
+      },
+      "64": {
+        "ms": 1.56,
+        "vram_mb": 13.4,
+        "oom": false
+      },
+      "128": {
+        "ms": 1.39,
+        "vram_mb": 20.6,
+        "oom": false
+      },
+      "256": {
+        "ms": 2.92,
+        "vram_mb": 49.2,
+        "oom": false
+      },
+      "512": {
+        "ms": 10.76,
+        "vram_mb": 164.3,
+        "oom": false
+      }
+    }
+  },
+  "zero_shot_eval": {
+    "rg_sparse": {
+      "16": {
+        "probe_acc": 1.0,
+        "f1": 0.999932478055368,
+        "exact_grid": 0.99375,
+        "open_acc": 0.9999057848125118,
+        "leak_rate": 0.0,
+        "mean_geodesic": 52.56875,
+        "max_geodesic": 96,
+        "ms_per_grid": 49.54,
+        "mean_scales": 5.9,
+        "mean_top_nodes": 17.4
+      },
+      "32": {
+        "probe_acc": 0.975,
+        "f1": 0.9981235803403891,
+        "exact_grid": 0.9375,
+        "open_acc": 0.997407887428254,
+        "leak_rate": 0.0,
+        "mean_geodesic": 132.6125,
+        "max_geodesic": 309,
+        "ms_per_grid": 69.76,
+        "mean_scales": 7.4,
+        "mean_top_nodes": 59.4
+      },
+      "64": {
+        "probe_acc": 1.0,
+        "f1": 0.9898182430158196,
+        "exact_grid": 0.7,
+        "open_acc": 0.9856807845366685,
+        "leak_rate": 0.0,
+        "mean_geodesic": 514.125,
+        "max_geodesic": 996,
+        "ms_per_grid": 87.43,
+        "mean_scales": 9.2,
+        "mean_top_nodes": 198.8
+      },
+      "128": {
+        "probe_acc": 0.9166666666666666,
+        "f1": 0.9527111357648038,
+        "exact_grid": 0.4166666666666667,
+        "open_acc": 0.9404762482234069,
+        "leak_rate": 1.4240348603733819e-05,
+        "mean_geodesic": 2924.875,
+        "max_geodesic": 4214,
+        "ms_per_grid": 105.41,
+        "mean_scales": 10.8,
+        "mean_top_nodes": 804.0
+      },
+      "256": {
+        "probe_acc": 0.9,
+        "f1": 0.925082936547829,
+        "exact_grid": 0.0,
+        "open_acc": 0.9049500874158821,
+        "leak_rate": 0.0,
+        "mean_geodesic": 9712.0,
+        "max_geodesic": 11651,
+        "ms_per_grid": 130.26,
+        "mean_scales": 12.1,
+        "mean_top_nodes": 3229.8
+      }
+    },
+    "unet": {
+      "16": {
+        "probe_acc": 0.5,
+        "f1": 0.8217136182874941,
+        "exact_grid": 0.10625,
+        "open_acc": 0.698040324100245,
+        "leak_rate": 0.9931432133395668,
+        "mean_geodesic": 52.56875,
+        "max_geodesic": 96
+      },
+      "32": {
+        "probe_acc": 0.4875,
+        "f1": 0.8261141644446863,
+        "exact_grid": 0.0125,
+        "open_acc": 0.7041751527494908,
+        "leak_rate": 0.9950688791484033,
+        "mean_geodesic": 132.6125,
+        "max_geodesic": 309
+      },
+      "64": {
+        "probe_acc": 0.5,
+        "f1": 0.8300280733372613,
+        "exact_grid": 0.0,
+        "open_acc": 0.7095887815046428,
+        "leak_rate": 0.9983611930514585,
+        "mean_geodesic": 514.125,
+        "max_geodesic": 996
+      },
+      "128": {
+        "probe_acc": 0.5,
+        "f1": 0.7935531135531135,
+        "exact_grid": 0.0,
+        "open_acc": 0.6582635227234142,
+        "leak_rate": 0.9956851743730687,
+        "mean_geodesic": 2924.875,
+        "max_geodesic": 4214
+      },
+      "256": {
+        "probe_acc": 0.5,
+        "f1": 0.809398773727271,
+        "exact_grid": 0.0,
+        "open_acc": 0.6803246130071353,
+        "leak_rate": 0.995194806378963,
+        "mean_geodesic": 9712.0,
+        "max_geodesic": 11651
+      }
+    }
+  }
+}

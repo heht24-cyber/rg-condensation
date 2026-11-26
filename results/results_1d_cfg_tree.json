@@ -1,0 +1,117 @@
+{
+  "unet_1d": {
+    "params": 165573,
+    "train_sec": 16.7,
+    "eval": {
+      "D2-3 (ID)": {
+        "acc": 0.5820000171661377,
+        "scales": null
+      },
+      "D4 (OOD)": {
+        "acc": 0.20999999344348907,
+        "scales": null
+      },
+      "D5 (OOD)": {
+        "acc": 0.20000000298023224,
+        "scales": null
+      },
+      "D6 (OOD)": {
+        "acc": 0.23499999940395355,
+        "scales": null
+      },
+      "D7 (Extreme)": {
+        "acc": 0.18333333730697632,
+        "scales": null
+      }
+    }
+  },
+  "bissm": {
+    "params": 208517,
+    "train_sec": 15.9,
+    "eval": {
+      "D2-3 (ID)": {
+        "acc": 0.5339999794960022,
+        "scales": null
+      },
+      "D4 (OOD)": {
+        "acc": 0.19750000536441803,
+        "scales": null
+      },
+      "D5 (OOD)": {
+        "acc": 0.20999999344348907,
+        "scales": null
+      },
+      "D6 (OOD)": {
+        "acc": 0.2199999988079071,
+        "scales": null
+      },
+      "D7 (Extreme)": {
+        "acc": 0.1666666716337204,
+        "scales": null
+      }
+    }
+  },
+  "rope_transf": {
+    "params": 135109,
+    "train_sec": 45.9,
+    "eval": {
+      "D2-3 (ID)": {
+        "acc": 0.1979999989271164,
+        "scales": null
+      },
+      "D4 (OOD)": {
+        "acc": 0.1875,
+        "scales": null
+      },
+      "D5 (OOD)": {
+        "acc": 0.20999999344348907,
+        "scales": null
+      },
+      "D6 (OOD)": {
+        "acc": 0.23499999940395355,
+        "scales": null
+      },
+      "D7 (Extreme)": {
+        "acc": 0.28333333134651184,
+        "scales": null
+      }
+    }
+  },
+  "rg_syntax": {
+    "params": 48359,
+    "train_sec": 68.3,
+    "eval": {
+      "D2-3 (ID)": {
+        "acc": 1.0,
+        "scales": 3.0
+      },
+      "D4 (OOD)": {
+        "acc": 1.0,
+        "scales": 4.0
+      },
+      "D5 (OOD)": {
+        "acc": 1.0,
+        "scales": 5.0
+      },
+      "D6 (OOD)": {
+        "acc": 1.0,
+        "scales": 6.0
+      },
+      "D7 (Extreme)": {
+        "acc": 1.0,
+        "scales": 7.0
+      }
+    },
+    "demo_trace": {
+      "gt": 4,
+      "pred": 4,
+      "lines": [
+        "Scale 0 (29): ( ( ( ( 3 - 1 ) * 4 ) + ( 2 - 0 ) ) - ( 1 + ( 4 * 0 ) ) )",
+        "Scale 1 (17): ( ( ( [2] * 4 ) + [2] ) - ( 1 + [4] ) )",
+        "Scale 2 ( 9): ( ( [2] + [2] ) - [0] )",
+        "Scale 3 ( 5): ( [4] - [0] )",
+        "Scale 4 ( 1): [4]"
+      ]
+    }
+  }
+}

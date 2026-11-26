@@ -1,0 +1,29 @@
+# Python / Virtual Environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Large Datasets (downloaded via scripts/download_pdebench.py)
+data/pdebench/*.hdf5
+data/pdebench/*.h5
+*.hdf5
+*.h5
+
+# Large Model Checkpoints & Temporary Caches
+results/checkpoints/
+*.pt
+*.pth
+*.ckpt
+results/bench_2d_sparse_cache.json
+
+# OS / IDE Artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
